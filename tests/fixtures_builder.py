@@ -1,0 +1,336 @@
+"""Pure-Python synthetic builders for JVM .class, ELF32/ELF64, AXML, .jar, and .aar fixtures."""
+
+from __future__ import annotations
+
+import io
+import struct
+from zipfile import ZipFile
+
+from aar2uts.classfile import ACC_PUBLIC
+
+
+def _encode_mutf8(text: str) -> bytes:
+    return text.encode("utf-8").replace(b"\x00", b"\xc0\x80")
+
+
+def build_class_bytes(
+    internal_name: str,
+    *,
+    access_flags: int = ACC_PUBLIC | 0x0020,
+    super_internal_name: str = "java/lang/Object",
+    interfaces: list[str] | None = None,
+    methods: list[dict[str, object]] | None = None,
+    include_long_double_cp: bool = False,
+    major_version: int = 52,
+) -> bytes:
+    """Build a minimal valid JVM .class binary strictly in Python."""
+    cp_entries: list[bytes] = []
+    utf8_cache: dict[str, int] = {}
+    class_cache: dict[str, int] = {}
+
+    def add_utf8(val: str) -> int:
+        if val in utf8_cache:
+            return utf8_cache[val]
+        raw = _encode_mutf8(val)
+        cp_entries.append(struct.pack(">BH", 1, len(raw)) + raw)
+        idx = len(cp_entries)
+        utf8_cache[val] = idx
+        return idx
+
+    def add_class(internal: str) -> int:
+        if internal in class_cache:
+            return class_cache[internal]
+        name_idx = add_utf8(internal)
+        cp_entries.append(struct.pack(">BH", 7, name_idx))
+        idx = len(cp_entries)
+        class_cache[internal] = idx
+        return idx
+
+    this_idx = add_class(internal_name)
+    super_idx = add_class(super_internal_name) if super_internal_name else 0
+    iface_indices = [add_class(iface) for iface in (interfaces or [])]
+
+    if include_long_double_cp:
+        # CONSTANT_Long (tag 5) and CONSTANT_Double (tag 6) each consume 2 CP slots.
+        cp_entries.append(struct.pack(">Bq", 5, 1234567890123))
+        cp_entries.append(b"")  # placeholder for second slot
+        cp_entries.append(struct.pack(">Bd", 6, 3.14159))
+        cp_entries.append(b"")  # placeholder for second slot
+
+    method_records: list[tuple[int, int, int, list[tuple[int, bytes]]]] = []
+    for method in methods or []:
+        m_flags = int(method.get("flags", ACC_PUBLIC))
+        m_name = str(method["name"])
+        m_desc = str(method["descriptor"])
+        name_idx = add_utf8(m_name)
+        desc_idx = add_utf8(m_desc)
+        attrs: list[tuple[int, bytes]] = []
+        param_names = method.get("param_names")
+        if isinstance(param_names, list) and param_names:
+            mp_attr_idx = add_utf8("MethodParameters")
+            buf = bytearray([len(param_names)])
+            for pname in param_names:
+                p_idx = add_utf8(str(pname)) if pname else 0
+                buf.extend(struct.pack(">HH", p_idx, 0))
+            attrs.append((mp_attr_idx, bytes(buf)))
+        method_records.append((m_flags, name_idx, desc_idx, attrs))
+
+    cp_count = len(cp_entries) + 1
+    out = bytearray()
+    out.extend(struct.pack(">IHHH", 0xCAFEBABE, 0, major_version, cp_count))
+    for entry in cp_entries:
+        if entry:
+            out.extend(entry)
+
+    out.extend(struct.pack(">HHHH", access_flags, this_idx, super_idx, len(iface_indices)))
+    for i_idx in iface_indices:
+        out.extend(struct.pack(">H", i_idx))
+
+    out.extend(struct.pack(">H", 0))  # fields_count = 0
+    out.extend(struct.pack(">H", len(method_records)))
+    for m_flags, name_idx, desc_idx, attrs in method_records:
+        out.extend(struct.pack(">HHHH", m_flags, name_idx, desc_idx, len(attrs)))
+        for attr_name_idx, attr_bytes in attrs:
+            out.extend(struct.pack(">HI", attr_name_idx, len(attr_bytes)))
+            out.extend(attr_bytes)
+
+    out.extend(struct.pack(">H", 0))  # class attributes_count = 0
+    return bytes(out)
+
+
+def build_elf_bytes(
+    *,
+    elf_class: int = 64,
+    e_machine: int = 183,
+    pt_load_aligns: list[int] | None = None,
+    include_non_load_phdr: bool = True,
+    little_endian: bool = True,
+) -> bytes:
+    """Build a minimal valid ELF32 or ELF64 binary with PT_LOAD segments."""
+    endian = "<" if little_endian else ">"
+    aligns = pt_load_aligns if pt_load_aligns is not None else [16384]
+    phdrs: list[tuple[int, int]] = [(1, a) for a in aligns]  # PT_LOAD = 1
+    if include_non_load_phdr:
+        phdrs.append((4, 4))  # PT_NOTE = 4 (must not trigger 16KB failure)
+
+    ei_class = 2 if elf_class == 64 else 1
+    ei_data = 1 if little_endian else 2
+    e_ident = b"\x7fELF" + bytes([ei_class, ei_data, 1, 0]) + (b"\x00" * 8)
+
+    if elf_class == 64:
+        ehdr_size = 64
+        phentsize = 56
+        ehdr = e_ident + struct.pack(
+            f"{endian}HHIQQQIHHHHHH",
+            3,  # ET_DYN
+            e_machine,
+            1,  # EV_CURRENT
+            0,  # e_entry
+            ehdr_size,  # e_phoff
+            0,  # e_shoff
+            0,  # e_flags
+            ehdr_size,
+            phentsize,
+            len(phdrs),
+            64,
+            0,
+            0,
+        )
+        phdr_bytes = b"".join(
+            struct.pack(
+                f"{endian}IIQQQQQQ",
+                p_type,
+                5,  # PF_R | PF_X
+                0,
+                0,
+                0,
+                64,
+                64,
+                p_align,
+            )
+            for p_type, p_align in phdrs
+        )
+    else:
+        ehdr_size = 52
+        phentsize = 32
+        ehdr = e_ident + struct.pack(
+            f"{endian}HHIIIIIHHHHHH",
+            3,  # ET_DYN
+            e_machine,
+            1,  # EV_CURRENT
+            0,  # e_entry
+            ehdr_size,  # e_phoff
+            0,  # e_shoff
+            0,  # e_flags
+            ehdr_size,
+            phentsize,
+            len(phdrs),
+            40,
+            0,
+            0,
+        )
+        phdr_bytes = b"".join(
+            struct.pack(
+                f"{endian}IIIIIIII",
+                p_type,
+                0,
+                0,
+                0,
+                52,
+                52,
+                5,  # PF_R | PF_X
+                p_align,
+            )
+            for p_type, p_align in phdrs
+        )
+
+    return ehdr + phdr_bytes
+
+
+def build_axml_bytes(
+    *,
+    package: str,
+    min_sdk: int,
+    permissions: list[str] | None = None,
+    services: list[str] | None = None,
+    receivers: list[str] | None = None,
+    utf8: bool = True,
+) -> bytes:
+    """Build a minimal binary Android AXML manifest for parser tests."""
+    strings: list[str] = []
+
+    def intern(s: str) -> int:
+        if s not in strings:
+            strings.append(s)
+        return strings.index(s)
+
+    # Pre-register tag and attribute names plus values.
+    for fixed in ("manifest", "package", "uses-sdk", "minSdkVersion", "uses-permission", "name",
+                  "application", "service", "receiver", "exported", package):
+        intern(fixed)
+    for perm in permissions or []:
+        intern(perm)
+    for svc in services or []:
+        intern(svc)
+    for rcv in receivers or []:
+        intern(rcv)
+
+    # Build string pool chunk.
+    encoded_entries = bytearray()
+    offsets: list[int] = []
+    for s in strings:
+        offsets.append(len(encoded_entries))
+        if utf8:
+            raw = s.encode("utf-8")
+            encoded_entries.extend(bytes([len(s), len(raw)]))
+            encoded_entries.extend(raw)
+            encoded_entries.append(0)
+        else:
+            raw = s.encode("utf-16-le")
+            encoded_entries.extend(struct.pack("<H", len(s)))
+            encoded_entries.extend(raw)
+            encoded_entries.extend(b"\x00\x00")
+    while len(encoded_entries) % 4 != 0:
+        encoded_entries.append(0)
+
+    sp_header_size = 28
+    strings_start = sp_header_size + len(offsets) * 4
+    sp_chunk_size = strings_start + len(encoded_entries)
+    flags = 0x100 if utf8 else 0
+    sp_chunk = (
+        struct.pack(
+            "<HHIIIIII",
+            0x0001,
+            sp_header_size,
+            sp_chunk_size,
+            len(strings),
+            0,
+            flags,
+            strings_start,
+            0,
+        )
+        + b"".join(struct.pack("<I", off) for off in offsets)
+        + bytes(encoded_entries)
+    )
+
+    def start_elem(tag: str, attrs: list[tuple[str, str | None, int, int]]) -> bytes:
+        tag_idx = intern(tag)
+        attr_bytes = bytearray()
+        for a_name, raw_str, d_type, d_val in attrs:
+            a_idx = intern(a_name)
+            r_idx = intern(raw_str) if raw_str is not None else 0xFFFFFFFF
+            attr_bytes.extend(
+                struct.pack("<IIIHBBi", 0xFFFFFFFF, a_idx, r_idx, 8, 0, d_type, d_val)
+            )
+        chunk_size = 36 + len(attr_bytes)
+        return struct.pack(
+            "<HHIIIIIHHHHHH",
+            0x0102,  # RES_XML_START_ELEMENT_TYPE
+            16,
+            chunk_size,
+            1,
+            0xFFFFFFFF,
+            0xFFFFFFFF,
+            tag_idx,
+            20,  # attr_start relative to +16
+            20,  # attr_size
+            len(attrs),
+            0,
+            0,
+            0,
+        ) + bytes(attr_bytes)
+
+    def end_elem(tag: str) -> bytes:
+        tag_idx = intern(tag)
+        return struct.pack("<HHIIIII", 0x0103, 16, 24, 1, 0xFFFFFFFF, 0xFFFFFFFF, tag_idx)
+
+    chunks = bytearray()
+    chunks.extend(start_elem("manifest", [("package", package, 0x03, intern(package))]))
+    chunks.extend(start_elem("uses-sdk", [("minSdkVersion", None, 0x10, min_sdk)]))
+    chunks.extend(end_elem("uses-sdk"))
+    for perm in permissions or []:
+        chunks.extend(start_elem("uses-permission", [("name", perm, 0x03, intern(perm))]))
+        chunks.extend(end_elem("uses-permission"))
+    chunks.extend(start_elem("application", []))
+    for svc in services or []:
+        chunks.extend(start_elem("service", [("name", svc, 0x03, intern(svc)), ("exported", None, 0x12, 0)]))
+        chunks.extend(end_elem("service"))
+    for rcv in receivers or []:
+        chunks.extend(start_elem("receiver", [("name", rcv, 0x03, intern(rcv)), ("exported", None, 0x12, -1)]))
+        chunks.extend(end_elem("receiver"))
+    chunks.extend(end_elem("application"))
+    chunks.extend(end_elem("manifest"))
+
+    total_size = 8 + len(sp_chunk) + len(chunks)
+    return struct.pack("<HHI", 0x0003, 8, total_size) + sp_chunk + bytes(chunks)
+
+
+def build_jar_bytes(entries: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with ZipFile(buf, "w") as zf:
+        for name, data in entries.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def build_aar_bytes(
+    *,
+    manifest_bytes: bytes | None = None,
+    classes: dict[str, bytes] | None = None,
+    extra_jars: dict[str, dict[str, bytes]] | None = None,
+    native_libs: dict[str, bytes] | None = None,
+    extra_entries: dict[str, bytes] | None = None,
+) -> bytes:
+    buf = io.BytesIO()
+    with ZipFile(buf, "w") as zf:
+        if manifest_bytes is not None:
+            zf.writestr("AndroidManifest.xml", manifest_bytes)
+        if classes is not None:
+            zf.writestr("classes.jar", build_jar_bytes(classes))
+        for jar_path, jar_entries in (extra_jars or {}).items():
+            zf.writestr(jar_path, build_jar_bytes(jar_entries))
+        for lib_path, lib_bytes in (native_libs or {}).items():
+            zf.writestr(lib_path, lib_bytes)
+        for entry_path, entry_bytes in (extra_entries or {}).items():
+            zf.writestr(entry_path, entry_bytes)
+    return buf.getvalue()

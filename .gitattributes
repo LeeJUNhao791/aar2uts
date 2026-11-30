@@ -1,0 +1,4 @@
+# Keep deterministic LF line endings across Windows and Linux checkouts.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.svg text eol=lf

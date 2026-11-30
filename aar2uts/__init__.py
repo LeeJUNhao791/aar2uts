@@ -1,0 +1,30 @@
+"""aar2uts: Pure-Python Android AAR/JAR inspector and uni-app UTS plugin scaffold generator."""
+
+from .errors import (
+    E_ARCHIVE,
+    E_ARGUMENT,
+    E_IO,
+    E_NOT_FOUND,
+    E_OUTPUT_EXISTS,
+    E_OUTPUT_PARENT,
+    E_PARSE,
+    Aar2UtsError,
+)
+from .generator import generate_uts_plugin
+from .parser import inspect_archive
+
+__version__ = "0.1.0-preview.1"
+
+__all__ = [
+    "__version__",
+    "Aar2UtsError",
+    "E_ARCHIVE",
+    "E_ARGUMENT",
+    "E_IO",
+    "E_NOT_FOUND",
+    "E_OUTPUT_EXISTS",
+    "E_OUTPUT_PARENT",
+    "E_PARSE",
+    "inspect_archive",
+    "generate_uts_plugin",
+]

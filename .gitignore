@@ -1,0 +1,12 @@
+# Python caches and local virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+/.venv/
+/venv/
+.pytest_cache/
+
+# Local build and scratch outputs
+/build/
+/dist/
+/tmp-*/
