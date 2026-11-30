@@ -116,7 +116,7 @@ def get_tool_contract() -> dict[str, Any]:
     }
 
 
-def _aar2uts_inspect_impl(archive_path: str) -> InspectResult:
+def aar2uts_inspect(archive_path: str) -> InspectResult:
     """Inspect a local Android .aar or .jar archive (read-only).
 
     All paths are local; relative paths use the server launch working directory.
@@ -128,12 +128,11 @@ def _aar2uts_inspect_impl(archive_path: str) -> InspectResult:
 
 if HAS_MCP:
     mcp = MCPServer("aar2uts")
-    aar2uts_inspect = mcp.tool(
+    mcp.tool(
         annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False)
-    )(_aar2uts_inspect_impl)
+    )(aar2uts_inspect)
 else:
     mcp = None
-    aar2uts_inspect = _aar2uts_inspect_impl
 
 
 def main() -> int:
