@@ -27,7 +27,7 @@ python -m aar2uts generate path/to/vendor-sdk.aar --out path/to/new-uts-plugin -
 python -B -m unittest discover -s tests -v
 ```
 
-如果本机 `PATH` 中安装有 JDK `javap`，可额外传入 `--javap` 作为可选辅助；在零 JDK 环境下，纯 Python `.class` 解析器可 100% 确定性运行。
+工具先使用纯 Python `.class` 解析器；解析失败时会自动尝试 `PATH` 中的 JDK `javap`，不可用或仍失败则记录跳过该类的警告。`--javap` 还会请求对成功解析的类进行 javap 辅助检查。请检查警告和 `parser_engine` 字段；不同环境的检查覆盖范围可能不同。
 
 ## 检查内容
 
@@ -52,6 +52,8 @@ python -B -m unittest discover -s tests -v
 | `2` | stderr JSON | 参数错误、文件缺失/损坏、`.aar` 缺少 `AndroidManifest.xml`、非法 ZIP 路径或 `--out` 已存在 |
 
 稳定错误码：`E_ARGUMENT`、`E_NOT_FOUND`、`E_ARCHIVE`、`E_OUTPUT_EXISTS`、`E_OUTPUT_PARENT`、`E_IO`、`E_PARSE`。完整契约见 [设计契约](docs/design/contract.md)。
+
+`generate` 即使发现原生库对齐失败，也可创建脚手架并返回 `0`。请检查返回的 `native_libs` 与 `warnings`；生成成功不表示 SDK 检查通过。如需对齐门禁，应单独运行 `inspect`。
 
 ## 生成的 UTS 插件目录结构
 

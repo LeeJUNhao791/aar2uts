@@ -27,7 +27,7 @@ python -m aar2uts generate path/to/vendor-sdk.aar --out path/to/new-uts-plugin -
 python -B -m unittest discover -s tests -v
 ```
 
-Optional `--javap` flag is accepted by `inspect` and `generate` when JDK `javap` is available on `PATH`; zero-JDK environments run 100% deterministically using the pure-Python `.class` parser.
+The pure-Python `.class` parser runs first. If it cannot parse a class, the tool automatically tries JDK `javap` when available on `PATH`; otherwise it records a skipped-class warning. Optional `--javap` additionally requests javap inspection of successfully parsed classes. Review warnings and `parser_engine` fields; inspection coverage can differ between environments.
 
 ## What `aar2uts` checks
 
@@ -52,6 +52,8 @@ Optional `--javap` flag is accepted by `inspect` and `generate` when JDK `javap`
 | `2` | stderr JSON | Invalid CLI arguments, missing/corrupt input, missing `.aar` manifest, or existing `--out` path |
 
 Stable error codes: `E_ARGUMENT`, `E_NOT_FOUND`, `E_ARCHIVE`, `E_OUTPUT_EXISTS`, `E_OUTPUT_PARENT`, `E_IO`, `E_PARSE`. See [the full design contract](docs/design/contract.md).
+
+`generate` can return `0` and create a scaffold even when native alignment inspection fails. Check its `native_libs` and `warnings` fields; scaffold creation does not mean the SDK passed inspection. Use `inspect` separately when gating on alignment.
 
 ## Generated UTS scaffold layout
 
