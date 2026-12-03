@@ -19,6 +19,7 @@ def build_class_bytes(
     access_flags: int = ACC_PUBLIC | 0x0020,
     super_internal_name: str = "java/lang/Object",
     interfaces: list[str] | None = None,
+    fields: list[dict[str, object]] | None = None,
     methods: list[dict[str, object]] | None = None,
     include_long_double_cp: bool = False,
     major_version: int = 52,
@@ -57,6 +58,13 @@ def build_class_bytes(
         cp_entries.append(struct.pack(">Bd", 6, 3.14159))
         cp_entries.append(b"")  # placeholder for second slot
 
+    field_records: list[tuple[int, int, int]] = []
+    for field in fields or []:
+        f_flags = int(field.get("flags", ACC_PUBLIC))
+        f_name_idx = add_utf8(str(field["name"]))
+        f_desc_idx = add_utf8(str(field["descriptor"]))
+        field_records.append((f_flags, f_name_idx, f_desc_idx))
+
     method_records: list[tuple[int, int, int, list[tuple[int, bytes]]]] = []
     for method in methods or []:
         m_flags = int(method.get("flags", ACC_PUBLIC))
@@ -86,7 +94,9 @@ def build_class_bytes(
     for i_idx in iface_indices:
         out.extend(struct.pack(">H", i_idx))
 
-    out.extend(struct.pack(">H", 0))  # fields_count = 0
+    out.extend(struct.pack(">H", len(field_records)))
+    for f_flags, f_name_idx, f_desc_idx in field_records:
+        out.extend(struct.pack(">HHHH", f_flags, f_name_idx, f_desc_idx, 0))
     out.extend(struct.pack(">H", len(method_records)))
     for m_flags, name_idx, desc_idx, attrs in method_records:
         out.extend(struct.pack(">HHHH", m_flags, name_idx, desc_idx, len(attrs)))
@@ -105,8 +115,11 @@ def build_elf_bytes(
     pt_load_aligns: list[int] | None = None,
     include_non_load_phdr: bool = True,
     little_endian: bool = True,
+    p_offset: int = 0,
+    p_vaddr: int = 0,
+    symbols: list[tuple[str, int, int, int, int]] | None = None,
 ) -> bytes:
-    """Build a minimal valid ELF32 or ELF64 binary with PT_LOAD segments."""
+    """Build a minimal valid ELF32 or ELF64 binary with PT_LOAD segments and optional .dynsym."""
     endian = "<" if little_endian else ">"
     aligns = pt_load_aligns if pt_load_aligns is not None else [16384]
     phdrs: list[tuple[int, int]] = [(1, a) for a in aligns]  # PT_LOAD = 1
@@ -117,9 +130,63 @@ def build_elf_bytes(
     ei_data = 1 if little_endian else 2
     e_ident = b"\x7fELF" + bytes([ei_class, ei_data, 1, 0]) + (b"\x00" * 8)
 
+    ehdr_size = 64 if elf_class == 64 else 52
+    phentsize = 56 if elf_class == 64 else 32
+    shentsize = 64 if elf_class == 64 else 40
+    syment_size = 24 if elf_class == 64 else 16
+
+    dynstr = b""
+    dynsym_bytes = b""
+    shdr_bytes = b""
+    e_shoff = 0
+    e_shnum = 0
+    dynstr_off = ehdr_size + len(phdrs) * phentsize
+    dynsym_off = dynstr_off
+
+    if symbols is not None:
+        dynstr_buf = bytearray(b"\x00")
+        sym_records = [b"\x00" * syment_size]
+        for name, bind, sym_type, vis, shndx in symbols:
+            name_off = len(dynstr_buf)
+            dynstr_buf.extend(name.encode("utf-8") + b"\x00")
+            st_info = ((bind & 0x0F) << 4) | (sym_type & 0x0F)
+            st_other = vis & 0x03
+            if elf_class == 64:
+                sym_records.append(struct.pack(f"{endian}IBBHQQ", name_off, st_info, st_other, shndx, 0x1000, 16))
+            else:
+                sym_records.append(struct.pack(f"{endian}IIIBBH", name_off, 0x1000, 16, st_info, st_other, shndx))
+        dynstr = bytes(dynstr_buf)
+        dynsym_bytes = b"".join(sym_records)
+        dynsym_off = dynstr_off + len(dynstr)
+        pad_dynstr = (-len(dynstr)) % 8
+        dynsym_off = dynstr_off + len(dynstr) + pad_dynstr
+        pad_dynsym = (-len(dynsym_bytes)) % 8
+        e_shoff = dynsym_off + len(dynsym_bytes) + pad_dynsym
+        e_shnum = 3
+
+        def _shdr(sh_type: int, sh_offset: int, sh_size: int, sh_link: int, sh_entsize: int) -> bytes:
+            if elf_class == 64:
+                return struct.pack(
+                    f"{endian}IIQQQQIIQQ",
+                    0, sh_type, 2, 0, sh_offset, sh_size, sh_link, 0, 8, sh_entsize,
+                )
+            return struct.pack(
+                f"{endian}IIIIIIIIII",
+                0, sh_type, 2, 0, sh_offset, sh_size, sh_link, 0, 4, sh_entsize,
+            )
+
+        shdr_bytes = (
+            _shdr(0, 0, 0, 0, 0)
+            + _shdr(3, dynstr_off, len(dynstr), 0, 0)
+            + _shdr(11, dynsym_off, len(dynsym_bytes), 1, syment_size)
+        )
+        dynstr_padded = dynstr + (b"\x00" * pad_dynstr)
+        dynsym_padded = dynsym_bytes + (b"\x00" * pad_dynsym)
+    else:
+        dynstr_padded = b""
+        dynsym_padded = b""
+
     if elf_class == 64:
-        ehdr_size = 64
-        phentsize = 56
         ehdr = e_ident + struct.pack(
             f"{endian}HHIQQQIHHHHHH",
             3,  # ET_DYN
@@ -127,13 +194,13 @@ def build_elf_bytes(
             1,  # EV_CURRENT
             0,  # e_entry
             ehdr_size,  # e_phoff
-            0,  # e_shoff
+            e_shoff,
             0,  # e_flags
             ehdr_size,
             phentsize,
             len(phdrs),
-            64,
-            0,
+            shentsize,
+            e_shnum,
             0,
         )
         phdr_bytes = b"".join(
@@ -141,9 +208,9 @@ def build_elf_bytes(
                 f"{endian}IIQQQQQQ",
                 p_type,
                 5,  # PF_R | PF_X
-                0,
-                0,
-                0,
+                p_offset if p_type == 1 else 0,
+                p_vaddr if p_type == 1 else 0,
+                p_vaddr if p_type == 1 else 0,
                 64,
                 64,
                 p_align,
@@ -151,8 +218,6 @@ def build_elf_bytes(
             for p_type, p_align in phdrs
         )
     else:
-        ehdr_size = 52
-        phentsize = 32
         ehdr = e_ident + struct.pack(
             f"{endian}HHIIIIIHHHHHH",
             3,  # ET_DYN
@@ -160,22 +225,22 @@ def build_elf_bytes(
             1,  # EV_CURRENT
             0,  # e_entry
             ehdr_size,  # e_phoff
-            0,  # e_shoff
+            e_shoff,
             0,  # e_flags
             ehdr_size,
             phentsize,
             len(phdrs),
-            40,
-            0,
+            shentsize,
+            e_shnum,
             0,
         )
         phdr_bytes = b"".join(
             struct.pack(
                 f"{endian}IIIIIIII",
                 p_type,
-                0,
-                0,
-                0,
+                p_offset if p_type == 1 else 0,
+                p_vaddr if p_type == 1 else 0,
+                p_vaddr if p_type == 1 else 0,
                 52,
                 52,
                 5,  # PF_R | PF_X
@@ -184,7 +249,7 @@ def build_elf_bytes(
             for p_type, p_align in phdrs
         )
 
-    return ehdr + phdr_bytes
+    return ehdr + phdr_bytes + dynstr_padded + dynsym_padded + shdr_bytes
 
 
 def build_axml_bytes(

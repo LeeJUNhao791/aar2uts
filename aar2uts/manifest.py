@@ -12,12 +12,22 @@ _ANDROID_PREFIX = f"{{{ANDROID_NS}}}"
 
 _RES_XML_TYPE = 0x0003
 _RES_STRING_POOL_TYPE = 0x0001
+_RES_XML_RESOURCE_MAP_TYPE = 0x0180
 _RES_XML_START_ELEMENT_TYPE = 0x0102
 _UTF8_FLAG = 0x0100
 
+_TYPE_STRING = 0x03
 _TYPE_INT_DEC = 0x10
 _TYPE_INT_HEX = 0x11
 _TYPE_INT_BOOLEAN = 0x12
+
+_COMPONENT_TAGS = ("activity", "activity-alias", "service", "receiver", "provider")
+_AXML_RES_IDS = {
+    0x01010003: "name",
+    0x01010010: "exported",
+    0x0101020C: "minSdkVersion",
+    0x01010270: "targetSdkVersion",
+}
 
 _PERMISSION_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*\.permission\.[A-Za-z0-9_]+")
 _PACKAGE_RE = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
@@ -33,6 +43,7 @@ def _empty_manifest(*, present: bool = True, fmt: str = "unknown") -> dict[str, 
         "permissions": [],
         "services": [],
         "receivers": [],
+        "_all_components": [],
         "warnings": [],
     }
 
@@ -116,19 +127,26 @@ def _parse_text_xml(text: str) -> dict[str, Any]:
 
     app = root.find("application")
     if app is not None:
-        for comp_tag, key in (("service", "services"), ("receiver", "receivers")):
-            items: list[dict[str, Any]] = []
-            for comp in app.findall(comp_tag):
-                resolved = _resolve_component_name(_get_attr(comp, "name"), result["package"])
-                if not resolved:
-                    continue
-                items.append({
-                    "name": resolved,
-                    "exported": _parse_bool_or_none(_get_attr(comp, "exported")),
-                    "permission": _get_attr(comp, "permission"),
-                    "actions": _collect_intent_actions(comp),
-                })
-            result[key] = items
+        all_components: list[dict[str, Any]] = []
+        by_tag: dict[str, list[dict[str, Any]]] = {tag: [] for tag in _COMPONENT_TAGS}
+        for comp in list(app):
+            comp_tag = comp.tag.split("}")[-1]
+            if comp_tag not in _COMPONENT_TAGS:
+                continue
+            resolved = _resolve_component_name(_get_attr(comp, "name"), result["package"])
+            if not resolved:
+                continue
+            comp_obj = {
+                "name": resolved,
+                "exported": _parse_bool_or_none(_get_attr(comp, "exported")),
+                "permission": _get_attr(comp, "permission"),
+                "actions": _collect_intent_actions(comp),
+            }
+            by_tag[comp_tag].append(comp_obj)
+            all_components.append({"type": comp_tag, **comp_obj})
+        result["services"] = by_tag["service"]
+        result["receivers"] = by_tag["receiver"]
+        result["_all_components"] = all_components
 
     return result
 
@@ -260,6 +278,8 @@ def _parse_axml(data: bytes) -> dict[str, Any]:
     permissions: list[str] = []
     services: list[dict[str, Any]] = []
     receivers: list[dict[str, Any]] = []
+    all_components: list[dict[str, Any]] = []
+    resource_map: list[int] = []
     in_application = False
     current_component: dict[str, Any] | None = None
     in_intent_filter = False
@@ -271,7 +291,12 @@ def _parse_axml(data: bytes) -> dict[str, Any]:
             truncated_chunk = True
             break
 
-        if c_type == _RES_XML_START_ELEMENT_TYPE and cursor + 36 <= cursor + c_size:
+        if c_type == _RES_XML_RESOURCE_MAP_TYPE:
+            if c_header <= c_size:
+                count = (c_size - c_header) // 4
+                if count > 0:
+                    resource_map = list(struct.unpack_from(f"<{count}I", data, cursor + c_header))
+        elif c_type == _RES_XML_START_ELEMENT_TYPE and cursor + 36 <= cursor + c_size:
             name_idx = struct.unpack_from("<I", data, cursor + 20)[0]
             attr_start, attr_size, attr_count = struct.unpack_from("<HHH", data, cursor + 24)
             elem_name = (_axml_string(strings, name_idx) or "").split(":")[-1]
@@ -287,11 +312,17 @@ def _parse_axml(data: bytes) -> dict[str, Any]:
                         "<IIIHBBi", data, apos
                     )
                     a_name = _axml_string(strings, a_name_idx)
+                    if not a_name and 0 <= a_name_idx < len(resource_map):
+                        a_name = _AXML_RES_IDS.get(resource_map[a_name_idx])
                     if not a_name:
                         continue
                     raw_val = _axml_string(strings, raw_val_idx)
                     if raw_val is not None:
                         attrs[a_name] = raw_val
+                    elif data_type == _TYPE_STRING:
+                        str_val = _axml_string(strings, data_val)
+                        if str_val is not None:
+                            attrs[a_name] = str_val
                     elif data_type in (_TYPE_INT_DEC, _TYPE_INT_HEX):
                         attrs[a_name] = str(data_val)
                     elif data_type == _TYPE_INT_BOOLEAN:
@@ -311,7 +342,7 @@ def _parse_axml(data: bytes) -> dict[str, Any]:
                     permissions.append(perm.strip())
             elif elem_name == "application":
                 in_application = True
-            elif in_application and elem_name in ("service", "receiver"):
+            elif in_application and elem_name in _COMPONENT_TAGS:
                 comp_name = _resolve_component_name(attrs.get("name"), result["package"])
                 if comp_name:
                     comp_obj = {
@@ -322,15 +353,20 @@ def _parse_axml(data: bytes) -> dict[str, Any]:
                     }
                     if elem_name == "service":
                         services.append(comp_obj)
-                    else:
+                    elif elem_name == "receiver":
                         receivers.append(comp_obj)
-                    current_component = comp_obj
+                    all_components.append({"type": elem_name, **comp_obj})
+                    current_component = all_components[-1]
             elif current_component is not None and elem_name == "intent-filter":
                 in_intent_filter = True
             elif current_component is not None and in_intent_filter and elem_name == "action":
                 act = attrs.get("name")
                 if act and act not in current_component["actions"]:
                     current_component["actions"].append(act)
+                    if current_component["type"] in ("service", "receiver"):
+                        target_list = services if current_component["type"] == "service" else receivers
+                        if target_list and act not in target_list[-1]["actions"]:
+                            target_list[-1]["actions"].append(act)
 
         elif c_type == 0x0103 and cursor + 24 <= cursor + c_size:  # RES_XML_END_ELEMENT_TYPE
             name_idx = struct.unpack_from("<I", data, cursor + 20)[0]
@@ -338,7 +374,7 @@ def _parse_axml(data: bytes) -> dict[str, Any]:
             if end_name == "application":
                 in_application = False
                 current_component = None
-            elif end_name in ("service", "receiver"):
+            elif end_name in _COMPONENT_TAGS:
                 current_component = None
                 in_intent_filter = False
             elif end_name == "intent-filter":
@@ -349,6 +385,7 @@ def _parse_axml(data: bytes) -> dict[str, Any]:
     result["permissions"] = permissions
     result["services"] = services
     result["receivers"] = receivers
+    result["_all_components"] = all_components
     if truncated_chunk:
         result["format"] = "axml_fallback"
         _populate_from_strings_fallback(result, strings)
@@ -360,7 +397,7 @@ def _parse_axml(data: bytes) -> dict[str, Any]:
     return result
 
 
-def parse_android_manifest(data: bytes | None) -> dict[str, Any]:
+def _parse_manifest_internal(data: bytes | None) -> dict[str, Any]:
     """Parse AndroidManifest.xml bytes (text XML or binary AXML fallback)."""
     if data is None:
         return _empty_manifest(present=False, fmt="absent")
@@ -397,3 +434,32 @@ def parse_android_manifest(data: bytes | None) -> dict[str, Any]:
     fallback["warnings"].append("Unrecognized AndroidManifest.xml encoding; used printable string fallback.")
     _populate_from_strings_fallback(fallback, _extract_printable_strings(data))
     return fallback
+
+
+def parse_android_manifest(data: bytes | None) -> dict[str, Any]:
+    """Parse AndroidManifest.xml bytes (text XML or binary AXML fallback)."""
+    parsed = _parse_manifest_internal(data)
+    parsed.pop("_all_components", None)
+    return parsed
+
+
+def parse_manifest_for_upgrade(data: bytes | None) -> dict[str, Any]:
+    """Parse AndroidManifest.xml including all exported=true components for upgrade diffing."""
+    parsed = _parse_manifest_internal(data)
+    all_components = parsed.pop("_all_components", [])
+    exported_components = sorted(
+        (
+            {
+                "type": comp["type"],
+                "name": comp["name"],
+                "permission": comp.get("permission"),
+                "actions": list(comp.get("actions", [])),
+            }
+            for comp in all_components
+            if comp.get("exported") is True
+        ),
+        key=lambda item: (item["type"], item["name"]),
+    )
+    parsed["all_components"] = all_components
+    parsed["exported_components"] = exported_components
+    return parsed

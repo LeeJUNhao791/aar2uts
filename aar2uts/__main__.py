@@ -11,6 +11,7 @@ from . import __version__
 from .errors import Aar2UtsError, E_ARGUMENT
 from .generator import generate_uts_plugin
 from .parser import inspect_archive
+from .upgrade import run_upgrade_to_dir
 
 
 class _JsonArgumentParser(argparse.ArgumentParser):
@@ -63,6 +64,33 @@ def _build_parser() -> _JsonArgumentParser:
         action="store_true",
         help="Optionally invoke JDK javap if installed on PATH.",
     )
+
+    upgrade_p = subparsers.add_parser(
+        "upgrade",
+        help="Audit an SDK upgrade across 16 KB ELF64, JNI, JVM API, and Manifest, plus UTS patch & droid-chaos draft.",
+    )
+    upgrade_p.add_argument("old_archive", help="Path to baseline .aar or .jar file.")
+    upgrade_p.add_argument("new_archive", help="Path to candidate .aar or .jar file.")
+    upgrade_p.add_argument(
+        "--out",
+        required=True,
+        help="Path to the new output directory (must not already exist).",
+    )
+    upgrade_p.add_argument(
+        "--plugin-dir",
+        default=None,
+        help="Optional path to an existing uni-app UTS plugin directory (inspected read-only).",
+    )
+    upgrade_p.add_argument(
+        "--allow-permission-additions",
+        action="store_true",
+        help="Treat newly added <uses-permission> entries as warnings instead of breaking changes.",
+    )
+    upgrade_p.add_argument(
+        "--javap",
+        action="store_true",
+        help="Optionally invoke JDK javap if installed on PATH.",
+    )
     return parser
 
 
@@ -83,6 +111,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
+        if args.command == "upgrade":
+            report = run_upgrade_to_dir(
+                args.old_archive,
+                args.new_archive,
+                args.out,
+                plugin_dir=args.plugin_dir,
+                allow_permission_additions=args.allow_permission_additions,
+                use_javap=args.javap,
+            )
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+            return int(report["exit_code"])
         raise Aar2UtsError(E_ARGUMENT, f"Unknown command: {args.command}")
     except Aar2UtsError as err:
         print(json.dumps(err.to_dict(), indent=2, ensure_ascii=False), file=sys.stderr)

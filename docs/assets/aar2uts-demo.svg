@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="980" height="450" viewBox="0 0 980 450" role="img" aria-labelledby="title desc">
-  <title id="title">aar2uts Pipeline: Android AAR/JAR Inspection and uni-app UTS Scaffold Generation</title>
-  <desc id="desc">Pure-Python 3.11+ static pipeline reading AndroidManifest.xml, JVM .class bytecode, and ELF PT_LOAD alignment to output JSON diagnostics (exit 0/1/2) and a uni-app UTS plugin scaffold with @UTSJS.keepAlive and subscription-ID staleness guard.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="510" viewBox="0 0 980 510" role="img" aria-labelledby="title desc">
+  <title id="title">aar2uts Pipeline: Android AAR/JAR Inspection, UTS Scaffold Generation, and 4-D Upgrade Audit</title>
+  <desc id="desc">Pure-Python 3.11+ static pipeline reading AndroidManifest.xml, JVM .class bytecode, ELF PT_LOAD alignment, and .dynsym JNI symbols to run inspect (0/1/2), generate a uni-app UTS plugin scaffold, or run upgrade producing 4-D compatibility reports, read-only uts-migration.patch, and a droid-chaos Scenario v1 draft.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5169"/>
@@ -11,111 +11,124 @@
     <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d5bbf"/>
     </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6b3fa0"/>
+    </marker>
   </defs>
 
-  <rect width="980" height="450" fill="#f5f7fa" rx="12"/>
+  <rect width="980" height="510" fill="#f5f7fa" rx="12"/>
 
   <!-- Header -->
-  <text x="32" y="42" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="24" font-weight="700" fill="#172330">aar2uts | Android AAR / JAR Inspector &amp; uni-app UTS Scaffolder</text>
-  <text x="32" y="68" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#4c6075">Python 3.11+ Standard Library Core (Zero Mandatory Dependencies, Zero JDK Required) · Optional Read-Only MCP Stdio Adapter</text>
+  <text x="32" y="40" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="24" font-weight="700" fill="#172330">aar2uts | Android AAR / JAR Inspector, UTS Scaffolder &amp; Upgrade Auditor</text>
+  <text x="32" y="64" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#4c6075">Python 3.11+ Standard Library Core (Zero Mandatory Dependencies) · Optional Read-Only MCP Stdio Adapter</text>
 
-  <!-- Column 1: Input Archive -->
-  <g transform="translate(32 96)">
-    <rect width="236" height="278" rx="10" fill="#ffffff" stroke="#c8d3df" stroke-width="1.5"/>
+  <!-- Column 1: Input Archives -->
+  <g transform="translate(32 90)">
+    <rect width="236" height="346" rx="10" fill="#ffffff" stroke="#c8d3df" stroke-width="1.5"/>
     <rect width="236" height="38" rx="10" fill="#203144"/>
     <rect y="26" width="236" height="12" fill="#203144"/>
-    <text x="16" y="25" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#ffffff">1. Input Archive (.aar / .jar)</text>
+    <text x="14" y="24" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">1. Input Archives (.aar / .jar)</text>
 
-    <g transform="translate(14 54)">
-      <rect width="208" height="58" rx="6" fill="#f8fafc" stroke="#dce4ed"/>
+    <g transform="translate(14 52)">
+      <rect width="208" height="68" rx="6" fill="#f8fafc" stroke="#dce4ed"/>
       <text x="12" y="22" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#1b2b3a">AndroidManifest.xml</text>
-      <text x="12" y="42" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">package, minSdk, permissions, services</text>
+      <text x="12" y="40" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">package, minSdk/targetSdk</text>
+      <text x="12" y="56" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">permissions &amp; exported="true"</text>
     </g>
 
-    <g transform="translate(14 126)">
-      <rect width="208" height="62" rx="6" fill="#f8fafc" stroke="#dce4ed"/>
+    <g transform="translate(14 134)">
+      <rect width="208" height="72" rx="6" fill="#f8fafc" stroke="#dce4ed"/>
       <text x="12" y="22" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#1b2b3a">classes.jar / *.class</text>
-      <text x="12" y="40" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">0xCAFEBABE constant pool &amp; flags</text>
-      <text x="12" y="54" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">Public APIs &amp; callback interfaces</text>
+      <text x="12" y="40" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">0xCAFEBABE public/protected</text>
+      <text x="12" y="56" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">methods, fields &amp; callbacks</text>
     </g>
 
-    <g transform="translate(14 202)">
-      <rect width="208" height="60" rx="6" fill="#f8fafc" stroke="#dce4ed"/>
+    <g transform="translate(14 220)">
+      <rect width="208" height="72" rx="6" fill="#f8fafc" stroke="#dce4ed"/>
       <text x="12" y="22" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#1b2b3a">jni/&lt;abi&gt;/*.so</text>
-      <text x="12" y="40" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">ELF64 / ELF32 PT_LOAD headers</text>
-      <text x="12" y="53" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">16 KB page alignment (p_align &gt;= 16384)</text>
+      <text x="12" y="40" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">ELF64 PT_LOAD 16 KB align</text>
+      <text x="12" y="56" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#52657a">.dynsym JNI_OnLoad / Java_*</text>
     </g>
+
+    <text x="14" y="315" font-family="Segoe UI, sans-serif" font-size="11" fill="#46596e">Optional: --plugin-dir (read-only)</text>
+    <text x="14" y="331" font-family="Consolas, monospace" font-size="11" fill="#52657a">old.aar -&gt; new.aar + utssdk/</text>
   </g>
 
   <!-- Connector 1 -> 2 -->
-  <line x1="268" y1="235" x2="314" y2="235" stroke="#3b5169" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="268" y1="263" x2="314" y2="263" stroke="#3b5169" stroke-width="2" marker-end="url(#arrow)"/>
 
   <!-- Column 2: Pure Python Core -->
-  <g transform="translate(318 96)">
-    <rect width="280" height="278" rx="10" fill="#ffffff" stroke="#8fb3d9" stroke-width="1.8"/>
+  <g transform="translate(318 90)">
+    <rect width="280" height="346" rx="10" fill="#ffffff" stroke="#8fb3d9" stroke-width="1.8"/>
     <rect width="280" height="38" rx="10" fill="#1d5bbf"/>
     <rect y="26" width="280" height="12" fill="#1d5bbf"/>
-    <text x="16" y="25" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#ffffff">2. Static Inspection Engine (Stdlib)</text>
+    <text x="14" y="24" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">2. Static Engine (Python Stdlib)</text>
 
-    <text x="16" y="64" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#153d7a">aar2uts/manifest.py</text>
-    <text x="16" y="82" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">Text XML + binary AXML string fallback</text>
+    <text x="16" y="64" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#153d7a">manifest.py</text>
+    <text x="16" y="82" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">Text XML + binary AXML + resource-map</text>
 
     <line x1="16" y1="96" x2="264" y2="96" stroke="#e3ebf3"/>
 
-    <text x="16" y="118" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#153d7a">aar2uts/classfile.py</text>
-    <text x="16" y="136" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">JVM descriptors -&gt; string, number, boolean,</text>
-    <text x="16" y="152" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">void, Array&lt;T&gt;, any (+ optional javap fallback)</text>
+    <text x="16" y="118" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#153d7a">classfile.py</text>
+    <text x="16" y="136" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">JVM API surface &amp; UTS type mapping</text>
+    <text x="16" y="152" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">Callbacks, signatures &amp; interface checks</text>
 
     <line x1="16" y1="166" x2="264" y2="166" stroke="#e3ebf3"/>
 
-    <text x="16" y="188" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#153d7a">aar2uts/elf_check.py</text>
-    <text x="16" y="206" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">Flag ELF64 p_align &lt; 16384; report 0 ELF64</text>
-    <text x="16" y="222" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">honestly as no_64bit_native_libs</text>
+    <text x="16" y="188" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#153d7a">elf_check.py</text>
+    <text x="16" y="206" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">PT_LOAD p_align &gt;= 16384 + congruence</text>
+    <text x="16" y="222" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">Honest no_64bit_native_libs + .dynsym</text>
 
     <line x1="16" y1="236" x2="264" y2="236" stroke="#e3ebf3"/>
 
-    <text x="16" y="256" font-family="Consolas, monospace" font-size="12" font-weight="700" fill="#1b2b3a">ZIP Guard + SHA-256 Snapshot</text>
-    <text x="16" y="270" font-family="Segoe UI, sans-serif" font-size="11" fill="#52657a">Rejects zip-slip, corrupt ZIP, missing manifest</text>
+    <text x="16" y="258" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#153d7a">generator.py &amp; upgrade.py</text>
+    <text x="16" y="276" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">UTS @UTSJS.keepAlive + subscriptionId</text>
+    <text x="16" y="292" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#46596e">4-D diff, read-only patch, Chaos v1 draft</text>
+
+    <line x1="16" y1="306" x2="264" y2="306" stroke="#e3ebf3"/>
+    <text x="16" y="328" font-family="Segoe UI, sans-serif" font-size="11" fill="#52657a">Strict non-overwrite --out (E_OUTPUT_EXISTS exit 2)</text>
   </g>
 
   <!-- Connectors 2 -> 3 -->
-  <path d="M 598 168 L 644 168" fill="none" stroke="#18794e" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <path d="M 598 302 L 644 302" fill="none" stroke="#1d5bbf" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <path d="M 598 142 L 644 142" fill="none" stroke="#18794e" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <path d="M 598 256 L 644 256" fill="none" stroke="#1d5bbf" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <path d="M 598 378 L 644 378" fill="none" stroke="#6b3fa0" stroke-width="2" marker-end="url(#arrow-purple)"/>
 
-  <!-- Column 3 Top: Inspect JSON + Exit Codes -->
-  <g transform="translate(648 96)">
-    <rect width="300" height="132" rx="10" fill="#ffffff" stroke="#a6d8be" stroke-width="1.6"/>
-    <rect width="300" height="34" rx="10" fill="#18794e"/>
-    <rect y="22" width="300" height="12" fill="#18794e"/>
-    <text x="14" y="22" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">3a. inspect -&gt; JSON &amp; Exit Codes</text>
-
-    <text x="14" y="55" font-family="Consolas, monospace" font-size="11.5" font-weight="700" fill="#18794e">Exit 0</text>
-    <text x="72" y="55" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#2c3e50">Pass (16 KB OK or no 64-bit .so)</text>
-
-    <text x="14" y="79" font-family="Consolas, monospace" font-size="11.5" font-weight="700" fill="#b83226">Exit 1</text>
-    <text x="72" y="79" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#2c3e50">16 KB ELF failure (p_align &lt; 16384)</text>
-
-    <text x="14" y="103" font-family="Consolas, monospace" font-size="11.5" font-weight="700" fill="#9a6200">Exit 2</text>
-    <text x="72" y="103" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#2c3e50">Invalid input / corrupt ZIP / stderr JSON</text>
-
-    <text x="14" y="122" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#5c7084">Also exposed via read-only MCP: aar2uts_inspect</text>
+  <!-- Column 3 Top: inspect -->
+  <g transform="translate(648 90)">
+    <rect width="300" height="104" rx="10" fill="#ffffff" stroke="#a6d8be" stroke-width="1.6"/>
+    <rect width="300" height="30" rx="10" fill="#18794e"/>
+    <rect y="18" width="300" height="12" fill="#18794e"/>
+    <text x="14" y="20" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ffffff">3a. inspect -&gt; JSON &amp; Exit 0/1/2</text>
+    <text x="14" y="50" font-family="Consolas, monospace" font-size="11" fill="#1b2b3a">0: pass / no_64bit_native_libs</text>
+    <text x="14" y="68" font-family="Consolas, monospace" font-size="11" fill="#b83226">1: 16 KB ELF64 fail | 2: input error</text>
+    <text x="14" y="88" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#5c7084">Read-only MCP: aar2uts_inspect</text>
   </g>
 
-  <!-- Column 3 Bottom: UTS Scaffold -->
-  <g transform="translate(648 242)">
-    <rect width="300" height="132" rx="10" fill="#ffffff" stroke="#b9c8db" stroke-width="1.6"/>
-    <rect width="300" height="34" rx="10" fill="#2a4365"/>
-    <rect y="22" width="300" height="12" fill="#2a4365"/>
-    <text x="14" y="22" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">3b. generate --out &lt;new-dir&gt;</text>
+  <!-- Column 3 Middle: generate -->
+  <g transform="translate(648 206)">
+    <rect width="300" height="104" rx="10" fill="#ffffff" stroke="#b9c8db" stroke-width="1.6"/>
+    <rect width="300" height="30" rx="10" fill="#2a4365"/>
+    <rect y="18" width="300" height="12" fill="#2a4365"/>
+    <text x="14" y="20" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ffffff">3b. generate --out &lt;new-dir&gt;</text>
+    <text x="14" y="50" font-family="Consolas, monospace" font-size="11" fill="#1b2b3a">package.json · config.json · libs/</text>
+    <text x="14" y="68" font-family="Consolas, monospace" font-size="11" fill="#153d7a">interface.uts + app-android/index.uts</text>
+    <text x="14" y="88" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#3a4e63">@UTSJS.keepAlive + activeSubscriptionId</text>
+  </g>
 
-    <text x="14" y="54" font-family="Consolas, monospace" font-size="11.5" fill="#1b2b3a">package.json · config.json · libs/</text>
-    <text x="14" y="74" font-family="Consolas, monospace" font-size="11.5" fill="#1b2b3a">utssdk/interface.uts</text>
-    <text x="14" y="94" font-family="Consolas, monospace" font-size="11.5" font-weight="700" fill="#153d7a">utssdk/app-android/index.uts</text>
-    <text x="14" y="111" font-family="Segoe UI, sans-serif" font-size="11" fill="#3a4e63">@UTSJS.keepAlive + activeSubscriptionId guard</text>
-    <text x="14" y="125" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#9a6200">Refuses overwrite if --out already exists (Exit 2)</text>
+  <!-- Column 3 Bottom: upgrade -->
+  <g transform="translate(648 322)">
+    <rect width="300" height="114" rx="10" fill="#ffffff" stroke="#c8b7df" stroke-width="1.6"/>
+    <rect width="300" height="30" rx="10" fill="#5a3286"/>
+    <rect y="18" width="300" height="12" fill="#5a3286"/>
+    <text x="14" y="20" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ffffff">3c. upgrade &lt;old&gt; &lt;new&gt; --out</text>
+    <text x="14" y="50" font-family="Consolas, monospace" font-size="11" fill="#1b2b3a">report.json · report.md · report.html</text>
+    <text x="14" y="68" font-family="Consolas, monospace" font-size="11" fill="#5a3286">uts-migration.patch + notes (read-only)</text>
+    <text x="14" y="86" font-family="Consolas, monospace" font-size="11" fill="#1b2b3a">chaos-regression.json (Scenario v1)</text>
+    <text x="14" y="103" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#5c7084">Exit 0/1/2 · MCP: aar2uts_upgrade_audit</text>
   </g>
 
   <!-- Footer Caveat -->
-  <rect x="32" y="394" width="916" height="36" rx="6" fill="#edf2f7" stroke="#d5e0ec"/>
-  <text x="48" y="416" font-family="Segoe UI, sans-serif" font-size="12" fill="#33475b">Scope limit: Static bytecode, manifest &amp; ELF inspection only. Verify generated UTS plugins in an HBuilderX Android custom debug base on a physical device.</text>
+  <rect x="32" y="454" width="916" height="36" rx="6" fill="#edf2f7" stroke="#d5e0ec"/>
+  <text x="48" y="476" font-family="Segoe UI, sans-serif" font-size="12" fill="#33475b">Scope limit: Static analysis only. Verify UTS bridges in HBuilderX custom Android debug base &amp; fill target app placeholders in chaos-regression.json.</text>
 </svg>

@@ -1,4 +1,4 @@
-"""Optional local stdio MCP adapter for the aar2uts inspection CLI."""
+"""Optional local stdio MCP adapter for the aar2uts read-only inspection & upgrade audit CLIs."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ except ModuleNotFoundError:
 
 ROOT = Path(__file__).resolve().parent
 TOOL_NAME = "aar2uts_inspect"
+UPGRADE_TOOL_NAME = "aar2uts_upgrade_audit"
 TOOL_ANNOTATIONS: dict[str, bool] = {
     "read_only_hint": True,
     "open_world_hint": False,
@@ -45,11 +46,39 @@ TOOL_INPUT_SCHEMA: dict[str, Any] = {
     "required": ["archive_path"],
     "additionalProperties": False,
 }
+UPGRADE_TOOL_INPUT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "old_archive": {
+            "type": "string",
+            "description": "Local path to baseline Android .aar or .jar archive.",
+        },
+        "new_archive": {
+            "type": "string",
+            "description": "Local path to candidate Android .aar or .jar archive.",
+        },
+        "allow_permission_additions": {
+            "type": "boolean",
+            "default": False,
+            "description": "Treat newly added <uses-permission> entries as warnings instead of breaking changes.",
+        },
+    },
+    "required": ["old_archive", "new_archive"],
+    "additionalProperties": False,
+}
 
 
 @dataclass
 class InspectResult:
     """Structured read-only inspection result returned by aar2uts_inspect."""
+
+    exit_code: int
+    report: dict[str, Any]
+
+
+@dataclass
+class UpgradeAuditResult:
+    """Structured read-only upgrade audit result returned by aar2uts_upgrade_audit."""
 
     exit_code: int
     report: dict[str, Any]
@@ -62,13 +91,10 @@ def _cli_env() -> dict[str, str]:
     return env
 
 
-def run_inspect_cli(archive_path: str) -> InspectResult:
-    """Run `python -B -m aar2uts inspect -- <archive_path>` and validate JSON output."""
-    if not isinstance(archive_path, str):
-        raise ToolError("archive_path must be a string.")
+def _run_json_cli(cmd: list[str], expected_statuses: dict[int, str]) -> tuple[int, dict[str, Any]]:
     try:
         completed = subprocess.run(
-            [sys.executable, "-B", "-m", "aar2uts", "inspect", "--", archive_path],
+            cmd,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             env=_cli_env(),
@@ -76,17 +102,14 @@ def run_inspect_cli(archive_path: str) -> InspectResult:
     except (OSError, ValueError) as error:
         raise ToolError(f"Could not start aar2uts CLI: {error}") from error
 
-    if completed.returncode in (0, 1):
-        stream = completed.stdout
-        expected_status = "pass" if completed.returncode == 0 else "fail"
-    elif completed.returncode == 2:
-        stream = completed.stderr
-        expected_status = "error"
-    else:
+    if completed.returncode not in expected_statuses:
         detail = completed.stderr.decode("utf-8", errors="replace").strip()
         raise ToolError(
             f"Unexpected aar2uts CLI exit code {completed.returncode}. {detail}".strip()
         )
+
+    stream = completed.stderr if completed.returncode == 2 else completed.stdout
+    expected_status = expected_statuses[completed.returncode]
 
     try:
         report = json.loads(stream)
@@ -103,15 +126,54 @@ def run_inspect_cli(archive_path: str) -> InspectResult:
     ):
         raise ToolError(f"Unexpected aar2uts CLI response (exit {completed.returncode}).")
 
-    return InspectResult(exit_code=completed.returncode, report=report)
+    return completed.returncode, report
+
+
+def run_inspect_cli(archive_path: str) -> InspectResult:
+    """Run `python -B -m aar2uts inspect -- <archive_path>` and validate JSON output."""
+    if not isinstance(archive_path, str):
+        raise ToolError("archive_path must be a string.")
+    code, report = _run_json_cli(
+        [sys.executable, "-B", "-m", "aar2uts", "inspect", "--", archive_path],
+        {0: "pass", 1: "fail", 2: "error"},
+    )
+    return InspectResult(exit_code=code, report=report)
+
+
+def run_upgrade_audit_cli(
+    old_archive: str,
+    new_archive: str,
+    allow_permission_additions: bool = False,
+) -> UpgradeAuditResult:
+    """Run read-only upgrade audit without writing files and validate JSON output."""
+    if not isinstance(old_archive, str) or not isinstance(new_archive, str):
+        raise ToolError("old_archive and new_archive must be strings.")
+    if not isinstance(allow_permission_additions, bool):
+        raise ToolError("allow_permission_additions must be a boolean.")
+    cmd = [sys.executable, "-B", "-m", "aar2uts._upgrade_readonly"]
+    if allow_permission_additions:
+        cmd.append("--allow-permission-additions")
+    cmd.extend(["--", old_archive, new_archive])
+    code, report = _run_json_cli(cmd, {0: "compatible", 1: "breaking", 2: "error"})
+    return UpgradeAuditResult(exit_code=code, report=report)
 
 
 def get_tool_contract() -> dict[str, Any]:
-    """Return the static MCP tool metadata and input schema without requiring mcp."""
+    """Return the static MCP tool metadata and input schema for aar2uts_inspect."""
     return {
         "name": TOOL_NAME,
         "annotations": dict(TOOL_ANNOTATIONS),
         "input_schema": TOOL_INPUT_SCHEMA,
+        "has_mcp": HAS_MCP,
+    }
+
+
+def get_upgrade_tool_contract() -> dict[str, Any]:
+    """Return the static MCP tool metadata and input schema for aar2uts_upgrade_audit."""
+    return {
+        "name": UPGRADE_TOOL_NAME,
+        "annotations": dict(TOOL_ANNOTATIONS),
+        "input_schema": UPGRADE_TOOL_INPUT_SCHEMA,
         "has_mcp": HAS_MCP,
     }
 
@@ -126,11 +188,29 @@ def aar2uts_inspect(archive_path: str) -> InspectResult:
     return run_inspect_cli(archive_path)
 
 
+def aar2uts_upgrade_audit(
+    old_archive: str,
+    new_archive: str,
+    allow_permission_additions: bool = False,
+) -> UpgradeAuditResult:
+    """Audit an Android .aar or .jar SDK upgrade in memory (strictly read-only).
+
+    Compares old_archive -> new_archive across 16 KB ELF64 alignment, JNI symbols,
+    JVM public/protected API, and AndroidManifest delta, plus UTS migration &
+    droid-chaos draft summaries. Writes zero files and returns {exit_code, report}.
+    """
+    return run_upgrade_audit_cli(
+        old_archive,
+        new_archive,
+        allow_permission_additions=allow_permission_additions,
+    )
+
+
 if HAS_MCP:
     mcp = MCPServer("aar2uts")
-    mcp.tool(
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False)
-    )(aar2uts_inspect)
+    _ro = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+    mcp.tool(annotations=_ro)(aar2uts_inspect)
+    mcp.tool(annotations=_ro)(aar2uts_upgrade_audit)
 else:
     mcp = None
 

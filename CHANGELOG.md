@@ -4,6 +4,18 @@ Dates are recorded in UTC.
 
 ## Unreleased
 
+## [v0.2.0-preview.1](https://github.com/LeeJUNhao791/aar2uts/releases/tag/v0.2.0-preview.1) - 2026-12-03
+
+- Add `aar2uts upgrade <old_archive> <new_archive> --out <new_dir> [--plugin-dir <existing_uts_plugin>] [--allow-permission-additions]` (`aar2uts/upgrade.py`) performing a 4-dimensional pure-Python static upgrade audit across:
+  - **ELF64 16 KB page alignment (`page_size_16kb`)**: detects regressions (`>=16384 -> <16384`), newly introduced unaligned/non-congruent 64-bit `.so` files, and invalid ELF binaries while honestly reporting `elf64_count == 0` as `no_64bit_native_libs`.
+  - **JNI native symbols & ABIs (`native_jni`)**: parses `.dynsym`/`.dynstr` via `aar2uts/elf_check.py` to detect removed `JNI_OnLoad` / `Java_*` symbols, removed ABIs/libraries, and ABI mismatches (flagging non-JNI symbol removals as transparent warnings).
+  - **JVM public/protected API (`jvm_api`)**: enhances `aar2uts/classfile.py` (`parse_class_api_surface`) to audit removed public classes, removed/narrowed `public` and `protected` methods/fields, method signature/descriptor changes, class/member modifier hardening, and newly added interface abstract methods.
+  - **AndroidManifest delta (`manifest`)**: enhances `aar2uts/manifest.py` (`parse_manifest_for_upgrade`) across text XML and binary AXML (with resource-map fallback) to detect added `<uses-permission>` entries (downgradable to warnings with `--allow-permission-additions`), newly `android:exported="true"` components across `activity`/`activity-alias`/`service`/`receiver`/`provider`, and `minSdkVersion`/`targetSdkVersion` shifts.
+- Add strictly read-only UTS bridge migration preview (`uts-migration.patch` + `uts-migration-notes.md`), comparing `<new_archive>` against `<existing_uts_plugin>/utssdk/*` (when `--plugin-dir` is given, never modifying `--plugin-dir`) or the baseline derived from `<old_archive>`, preserving `@UTSJS.keepAlive` and `activeSubscriptionId` staleness guard skeletons.
+- Add `droid-chaos` Scenario v1 draft generator (`chaos-regression.json`) tailored to manifest/callback deltas with explicit `<REPLACE_WITH_APP_PACKAGE>` / `<REPLACE_WITH_LAUNCHER_ACTIVITY>` template placeholders and embedded strict Schema v1 validation (`validate_chaos_scenario_v1`), plus `report.json`, `report.md`, and zero-script CSP-hardened `report.html` under non-overwriting `--out <new_dir>` (`E_OUTPUT_EXISTS` exit `2`).
+- Add strictly read-only `aar2uts_upgrade_audit(old_archive, new_archive, allow_permission_additions=False)` to optional `server.py` MCP adapter (via `aar2uts/_upgrade_readonly.py`, zero files written) and expand `tests/test_upgrade.py`, `tests/test_mcp_contract.py`, and `tests/fixtures_builder.py`.
+- **Honest scope boundaries**: Static analysis only — does not run Gradle, R8/ProGuard, JNI `RegisterNatives`, HBuilderX compilation, or physical device execution; `chaos-regression.json` is a template draft requiring real target app values before running `droid-chaos`.
+
 ## v0.1.0-preview.1 - 2026-11-30
 
 - Add pure-Python 3.11+ standard-library Android `.aar` / `.jar` static inspection (`aar2uts inspect`), validating ZIP structure/paths and inspecting `AndroidManifest.xml` (text XML and binary AXML string-pool fallback), JVM `.class` bytecode (`0xCAFEBABE`), callback/listener interfaces, and ELF32/ELF64 `PT_LOAD` `p_align >= 16384` (reporting `elf64_count == 0` honestly as `no_64bit_native_libs`).

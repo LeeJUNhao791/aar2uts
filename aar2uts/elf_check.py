@@ -8,6 +8,14 @@ from zipfile import ZipFile
 
 PAGE_16K = 16384
 PT_LOAD = 1
+SHT_STRTAB = 3
+SHT_DYNSYM = 11
+STB_GLOBAL = 1
+STB_WEAK = 2
+STT_NOTYPE = 0
+STT_FUNC = 2
+STV_DEFAULT = 0
+STV_PROTECTED = 3
 MAX_ELF_BYTES = 128 * 1024 * 1024  # 128 MiB bounded read per native library
 
 ELF_ABIS: dict[tuple[int, int], str] = {
@@ -220,3 +228,193 @@ def check_archive_native_libs(archive: ZipFile, entries: list[str]) -> dict[str,
         "failing_elf64_entries": failing_elf64_entries,
         "libraries": libraries,
     }
+
+
+def is_jni_symbol(name: str) -> bool:
+    """Return True if an exported symbol is JNI_OnLoad or a Java_* native binding."""
+    return name == "JNI_OnLoad" or name.startswith("Java_")
+
+
+def _read_cstr(strtab: bytes, offset: int) -> str:
+    if offset <= 0 or offset >= len(strtab):
+        return ""
+    end = strtab.find(b"\x00", offset)
+    raw = strtab[offset:] if end == -1 else strtab[offset:end]
+    return raw.decode("utf-8", errors="replace")
+
+
+def _parse_elf_dynsym(data: bytes, endian: str, elf_bits: int) -> tuple[bool, list[dict[str, Any]], str | None]:
+    if elf_bits == 32:
+        e_shoff = struct.unpack_from(f"{endian}I", data, 32)[0]
+        e_shentsize, e_shnum = struct.unpack_from(f"{endian}HH", data, 46)
+        shdr_s = struct.Struct(f"{endian}IIIIIIIIII")
+        sym_s = struct.Struct(f"{endian}IIIBBH")
+    else:
+        e_shoff = struct.unpack_from(f"{endian}Q", data, 40)[0]
+        e_shentsize, e_shnum = struct.unpack_from(f"{endian}HH", data, 58)
+        shdr_s = struct.Struct(f"{endian}IIQQQQIIQQ")
+        sym_s = struct.Struct(f"{endian}IBBHQQ")
+
+    if e_shoff == 0 or e_shnum == 0:
+        return False, [], None
+    if e_shnum >= 0xFF00 or e_shentsize < shdr_s.size or e_shoff + e_shnum * e_shentsize > len(data):
+        return True, [], "ELF section header table exceeds file bounds."
+
+    sections = [shdr_s.unpack_from(data, e_shoff + idx * e_shentsize) for idx in range(e_shnum)]
+    exported: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for sec in sections:
+        _sh_name, sh_type, _sh_flags, _sh_addr, sh_offset, sh_size, sh_link, _sh_info, _align, sh_entsize = sec
+        if sh_type != SHT_DYNSYM:
+            continue
+        if sh_link >= len(sections):
+            return True, [], "SHT_DYNSYM sh_link points past section table."
+        str_sec = sections[sh_link]
+        if str_sec[1] != SHT_STRTAB:
+            return True, [], "SHT_DYNSYM sh_link does not reference SHT_STRTAB."
+        str_off, str_size = str_sec[4], str_sec[5]
+        if sh_offset + sh_size > len(data) or str_off + str_size > len(data):
+            return True, [], ".dynsym or .dynstr section exceeds file bounds."
+
+        entsize = sh_entsize if sh_entsize >= sym_s.size else sym_s.size
+        if entsize == 0:
+            continue
+        dynstr = data[str_off : str_off + str_size]
+        sym_count = sh_size // entsize
+        for sym_idx in range(sym_count):
+            fields = sym_s.unpack_from(data, sh_offset + sym_idx * entsize)
+            if elf_bits == 64:
+                st_name, st_info, st_other, st_shndx, _st_val, _st_sz = fields
+            else:
+                st_name, _st_val, _st_sz, st_info, st_other, st_shndx = fields
+            if st_shndx == 0 or st_name == 0:
+                continue
+            bind = st_info >> 4
+            sym_type = st_info & 0x0F
+            vis = st_other & 0x03
+            if bind not in (STB_GLOBAL, STB_WEAK) or vis not in (STV_DEFAULT, STV_PROTECTED):
+                continue
+            name = _read_cstr(dynstr, st_name)
+            if not name:
+                continue
+            jni = is_jni_symbol(name)
+            if sym_type == STT_FUNC or (sym_type == STT_NOTYPE and jni):
+                binding_str = "GLOBAL" if bind == STB_GLOBAL else "WEAK"
+                type_str = "FUNC" if sym_type == STT_FUNC else "NOTYPE"
+                key = (name, binding_str)
+                if key not in seen:
+                    seen.add(key)
+                    exported.append({
+                        "name": name,
+                        "binding": binding_str,
+                        "sym_type": type_str,
+                        "is_jni": jni,
+                    })
+
+    exported.sort(key=lambda item: (not item["is_jni"], item["name"], item["binding"]))
+    return True, exported, None
+
+
+def inspect_elf_for_upgrade(
+    data: bytes,
+    *,
+    entry_name: str,
+    expected_abi: str | None = None,
+) -> dict[str, Any]:
+    """Inspect ELF PT_LOAD 16 KB alignment (with congruence) plus .dynsym JNI symbols."""
+    report = check_elf_bytes(data, entry_name=entry_name, expected_abi=expected_abi)
+    abi = expected_abi or _expected_abi_from_entry(entry_name) or "unknown"
+    lib_name = entry_name.rsplit("/", 1)[-1]
+    report["abi"] = abi
+    report["library"] = lib_name
+    report["section_headers_present"] = False
+    report["exported_symbols"] = []
+    report["jni_symbols"] = []
+    report["non_jni_symbols"] = []
+    report["alignment_issues"] = []
+
+    if report["status"] == "invalid_elf":
+        return report
+
+    elf_bits = report["elf_class"]
+    endian = "<" if report["endianness"] == "little" else ">"
+    if elf_bits == 64:
+        issues: list[dict[str, Any]] = []
+        for seg in report["pt_load_segments"]:
+            p_align = seg["align"]
+            p_offset = seg["offset"]
+            p_vaddr = seg["vaddr"]
+            power_of_two = p_align > 0 and (p_align & (p_align - 1)) == 0
+            congruent = power_of_two and ((p_offset - p_vaddr) % p_align == 0)
+            seg_ok = p_align >= PAGE_16K and congruent
+            seg["congruent"] = congruent
+            seg["aligned_16k"] = seg_ok
+            if not seg_ok:
+                issues.append({
+                    "segment_index": seg["index"],
+                    "p_align": p_align,
+                    "p_offset": p_offset,
+                    "p_vaddr": p_vaddr,
+                    "required_align": PAGE_16K,
+                    "congruent": congruent,
+                })
+        report["alignment_issues"] = issues
+        if report["pt_load_count"] > 0:
+            aligned = len(issues) == 0
+            report["aligned_16k"] = aligned
+            report["status"] = "pass" if aligned else "fail"
+
+    sh_present, exported, sym_err = _parse_elf_dynsym(data, endian, elf_bits)
+    report["section_headers_present"] = sh_present
+    report["exported_symbols"] = exported
+    report["jni_symbols"] = sorted({sym["name"] for sym in exported if sym["is_jni"]})
+    report["non_jni_symbols"] = sorted({sym["name"] for sym in exported if not sym["is_jni"]})
+    if sym_err:
+        report["symbol_error"] = sym_err
+    return report
+
+
+def scan_archive_elf_details(
+    archive: ZipFile,
+    entries: list[str],
+) -> dict[tuple[str, str], dict[str, Any]]:
+    """Scan all native .so libraries under jni/<abi>/ or lib/<abi>/ for upgrade diffing."""
+    libraries: dict[tuple[str, str], dict[str, Any]] = {}
+    for entry in sorted(entries):
+        parts = entry.split("/")
+        if len(parts) != 3 or parts[0] not in ("jni", "lib") or not parts[2].lower().endswith(".so"):
+            continue
+        abi, lib_name = parts[1], parts[2]
+        key = (abi, lib_name)
+        if key in libraries:
+            continue
+        info = archive.getinfo(entry)
+        if info.file_size > MAX_ELF_BYTES:
+            libraries[key] = {
+                "entry": entry,
+                "abi": abi,
+                "library": lib_name,
+                "expected_abi": abi,
+                "detected_abi": None,
+                "abi_match": None,
+                "elf_class": None,
+                "endianness": None,
+                "e_machine": None,
+                "pt_load_count": 0,
+                "min_p_align": None,
+                "min_p_align_hex": None,
+                "aligned_16k": False,
+                "applies_to_android_16k_policy": False,
+                "status": "invalid_elf",
+                "error": f"Native library exceeds max read limit ({info.file_size} > {MAX_ELF_BYTES} bytes).",
+                "pt_load_segments": [],
+                "alignment_issues": [],
+                "section_headers_present": False,
+                "exported_symbols": [],
+                "jni_symbols": [],
+                "non_jni_symbols": [],
+            }
+            continue
+        raw = archive.read(entry)
+        libraries[key] = inspect_elf_for_upgrade(raw, entry_name=entry, expected_abi=abi)
+    return libraries

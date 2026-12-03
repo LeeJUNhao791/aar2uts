@@ -13,12 +13,13 @@ from .classfile import (
     ClassParseError,
     javap_available,
     jvm_type_to_uts,
+    parse_class_api_surface,
     parse_class_bytes,
     run_javap_fallback,
 )
-from .elf_check import check_archive_native_libs
-from .errors import Aar2UtsError, E_ARCHIVE, E_IO, E_NOT_FOUND
-from .manifest import parse_android_manifest
+from .elf_check import check_archive_native_libs, scan_archive_elf_details
+from .errors import Aar2UtsError, E_ARCHIVE, E_ARGUMENT, E_IO, E_NOT_FOUND
+from .manifest import parse_android_manifest, parse_manifest_for_upgrade
 
 MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 MAX_ENTRY_BYTES = 64 * 1024 * 1024
@@ -95,17 +96,14 @@ def _collect_class_buffers_from_zip(
     return collected
 
 
-def _inspect_classes(
+def _extract_class_buffers(
     archive: ZipFile,
     entries: list[str],
     archive_type: str,
     path_str: str,
-    *,
-    use_javap: bool,
-) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+) -> tuple[list[tuple[str, bytes]], list[str]]:
     class_buffers: list[tuple[str, bytes]] = []
     jar_entries_scanned: list[str] = []
-    warnings: list[str] = []
 
     if archive_type == "aar":
         nested_jars = [
@@ -141,7 +139,15 @@ def _inspect_classes(
             f"Archive contains {len(class_buffers)} class files (limit {MAX_CLASS_ENTRIES}).",
             path=path_str,
         )
+    return class_buffers, jar_entries_scanned
 
+
+def _parse_classes_from_buffers(
+    class_buffers: list[tuple[str, bytes]],
+    *,
+    use_javap: bool,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    warnings: list[str] = []
     parsed_classes: list[dict[str, Any]] = []
     can_javap = javap_available() if use_javap else False
     for source_entry, cls_bytes in class_buffers:
@@ -199,17 +205,14 @@ def _inspect_classes(
             method["registers_callbacks"] = reg_cbs
 
     public_classes.sort(key=lambda item: item["java_name"])
-    return public_classes, jar_entries_scanned, warnings
+    return public_classes, warnings
 
 
-def read_and_inspect_archive(
-    archive_path: str | Path,
-    *,
-    use_javap: bool = False,
-) -> tuple[dict[str, Any], bytes]:
-    """Validate and inspect an .aar or .jar file, returning (report, raw_bytes)."""
+def _read_validated_archive_bytes(archive_path: str | Path) -> tuple[Path, str, str, bytes, str]:
+    path_str = str(archive_path)
+    if "\x00" in path_str:
+        raise Aar2UtsError(E_ARGUMENT, "Input archive path contains NUL byte.")
     path = Path(archive_path)
-    path_str = str(path)
     if not path.exists():
         raise Aar2UtsError(E_NOT_FOUND, f"Input archive not found: {path_str}", path=path_str)
     if not path.is_file():
@@ -237,33 +240,20 @@ def read_and_inspect_archive(
         raise Aar2UtsError(E_IO, f"Could not read input archive: {exc}", path=path_str) from exc
 
     sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    return path, path_str, archive_type, raw_bytes, sha256
 
-    try:
-        with ZipFile(io.BytesIO(raw_bytes)) as archive:
-            entries = _validate_archive_entries(archive, path_str)
-            entry_set = set(entries)
 
-            if archive_type == "aar" and "AndroidManifest.xml" not in entry_set:
-                raise Aar2UtsError(
-                    E_ARCHIVE,
-                    "Invalid AAR: missing required AndroidManifest.xml entry.",
-                    path=path_str,
-                )
-
-            manifest_bytes = archive.read("AndroidManifest.xml") if "AndroidManifest.xml" in entry_set else None
-            manifest = parse_android_manifest(manifest_bytes)
-
-            public_classes, jar_entries_scanned, class_warnings = _inspect_classes(
-                archive, entries, archive_type, path_str, use_javap=use_javap
-            )
-            native_libs = check_archive_native_libs(archive, entries)
-    except BadZipFile as exc:
-        raise Aar2UtsError(E_ARCHIVE, f"Invalid or corrupt ZIP archive: {exc}", path=path_str) from exc
-    except Aar2UtsError:
-        raise
-    except (OSError, ValueError, zlib.error, EOFError) as exc:
-        raise Aar2UtsError(E_ARCHIVE, f"Failed to inspect archive: {exc}", path=path_str) from exc
-
+def _build_inspect_report(
+    path: Path,
+    archive_type: str,
+    raw_bytes: bytes,
+    sha256: str,
+    manifest: dict[str, Any],
+    public_classes: list[dict[str, Any]],
+    jar_entries_scanned: list[str],
+    class_warnings: list[str],
+    native_libs: dict[str, Any],
+) -> dict[str, Any]:
     callback_interfaces = [
         {
             "java_name": cls["java_name"],
@@ -283,7 +273,7 @@ def read_and_inspect_archive(
 
     top_status = "fail" if native_libs["status"] == "fail" else "pass"
 
-    report: dict[str, Any] = {
+    return {
         "schema_version": 1,
         "tool": "aar2uts",
         "command": "inspect",
@@ -317,7 +307,148 @@ def read_and_inspect_archive(
             ],
         },
     }
+
+
+def read_and_inspect_archive(
+    archive_path: str | Path,
+    *,
+    use_javap: bool = False,
+) -> tuple[dict[str, Any], bytes]:
+    """Validate and inspect an .aar or .jar file, returning (report, raw_bytes)."""
+    path, path_str, archive_type, raw_bytes, sha256 = _read_validated_archive_bytes(archive_path)
+
+    try:
+        with ZipFile(io.BytesIO(raw_bytes)) as archive:
+            entries = _validate_archive_entries(archive, path_str)
+            entry_set = set(entries)
+
+            if archive_type == "aar" and "AndroidManifest.xml" not in entry_set:
+                raise Aar2UtsError(
+                    E_ARCHIVE,
+                    "Invalid AAR: missing required AndroidManifest.xml entry.",
+                    path=path_str,
+                )
+
+            manifest_bytes = archive.read("AndroidManifest.xml") if "AndroidManifest.xml" in entry_set else None
+            manifest = parse_android_manifest(manifest_bytes)
+            class_buffers, jar_entries_scanned = _extract_class_buffers(
+                archive, entries, archive_type, path_str
+            )
+            public_classes, class_warnings = _parse_classes_from_buffers(
+                class_buffers, use_javap=use_javap
+            )
+            native_libs = check_archive_native_libs(archive, entries)
+    except BadZipFile as exc:
+        raise Aar2UtsError(E_ARCHIVE, f"Invalid or corrupt ZIP archive: {exc}", path=path_str) from exc
+    except Aar2UtsError:
+        raise
+    except (OSError, ValueError, zlib.error, EOFError) as exc:
+        raise Aar2UtsError(E_ARCHIVE, f"Failed to inspect archive: {exc}", path=path_str) from exc
+
+    report = _build_inspect_report(
+        path,
+        archive_type,
+        raw_bytes,
+        sha256,
+        manifest,
+        public_classes,
+        jar_entries_scanned,
+        class_warnings,
+        native_libs,
+    )
     return report, raw_bytes
+
+
+def scan_archive_for_upgrade(
+    archive_path: str | Path,
+    *,
+    use_javap: bool = False,
+) -> dict[str, Any]:
+    """Read archive once and extract full upgrade-audit surfaces plus inspect report."""
+    path, path_str, archive_type, raw_bytes, sha256 = _read_validated_archive_bytes(archive_path)
+
+    try:
+        with ZipFile(io.BytesIO(raw_bytes)) as archive:
+            entries = _validate_archive_entries(archive, path_str)
+            entry_set = set(entries)
+
+            if archive_type == "aar" and "AndroidManifest.xml" not in entry_set:
+                raise Aar2UtsError(
+                    E_ARCHIVE,
+                    "Invalid AAR: missing required AndroidManifest.xml entry.",
+                    path=path_str,
+                )
+
+            manifest_bytes = archive.read("AndroidManifest.xml") if "AndroidManifest.xml" in entry_set else None
+            manifest_ext = parse_manifest_for_upgrade(manifest_bytes)
+            manifest_inspect = {
+                k: v for k, v in manifest_ext.items() if k not in ("all_components", "exported_components")
+            }
+
+            class_buffers, jar_entries_scanned = _extract_class_buffers(
+                archive, entries, archive_type, path_str
+            )
+            public_classes, class_warnings = _parse_classes_from_buffers(
+                class_buffers, use_javap=use_javap
+            )
+
+            surface_classes: dict[str, dict[str, Any]] = {}
+            surface_warnings: list[str] = []
+            for source_entry, cls_bytes in class_buffers:
+                try:
+                    surf = parse_class_api_surface(cls_bytes)
+                except ClassParseError as exc:
+                    surface_warnings.append(f"Skipped unreadable class {source_entry}: {exc}")
+                    continue
+                jname = surf["java_name"]
+                if (
+                    surf["is_synthetic"]
+                    or surf["is_module"]
+                    or jname.endswith(".package-info")
+                    or _is_anonymous_or_local_class(jname)
+                    or _is_android_generated_class(jname)
+                ):
+                    continue
+                surface_classes[jname] = surf
+
+            native_libs = check_archive_native_libs(archive, entries)
+            elf_details = scan_archive_elf_details(archive, entries)
+            dex_files = sorted(
+                e for e in entries if e.startswith("classes") and e.endswith(".dex")
+            )
+    except BadZipFile as exc:
+        raise Aar2UtsError(E_ARCHIVE, f"Invalid or corrupt ZIP archive: {exc}", path=path_str) from exc
+    except Aar2UtsError:
+        raise
+    except (OSError, ValueError, zlib.error, EOFError) as exc:
+        raise Aar2UtsError(E_ARCHIVE, f"Failed to inspect archive: {exc}", path=path_str) from exc
+
+    inspect_report = _build_inspect_report(
+        path,
+        archive_type,
+        raw_bytes,
+        sha256,
+        manifest_inspect,
+        public_classes,
+        jar_entries_scanned,
+        class_warnings,
+        native_libs,
+    )
+    return {
+        "filename": path.name,
+        "archive_type": archive_type,
+        "size_bytes": len(raw_bytes),
+        "sha256": sha256,
+        "inspect_report": inspect_report,
+        "manifest": manifest_ext,
+        "jvm_surface": {
+            "classes": surface_classes,
+            "sources": jar_entries_scanned if class_buffers or archive_type == "jar" and any(e.endswith(".class") for e in entries) else ([e for e in jar_entries_scanned if e != "<root>"]),
+            "dex_files": dex_files,
+            "warnings": surface_warnings,
+        },
+        "elf_details": elf_details,
+    }
 
 
 def inspect_archive(archive_path: str | Path, *, use_javap: bool = False) -> dict[str, Any]:

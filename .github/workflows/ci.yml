@@ -26,7 +26,7 @@ jobs:
           python-version: '3.11'
       - name: Run standard-library unit tests
         run: python -B -m unittest discover -s tests -v
-      - name: CLI smoke check (inspect 0/1/2 and create-only generate)
+      - name: CLI smoke check (inspect 0/1/2, generate, and upgrade)
         shell: bash
         run: |
           python -B - <<'EOF'
@@ -54,6 +54,14 @@ jobs:
               assert rg.returncode == 0 and (out_dir / 'utssdk/app-android/index.uts').is_file(), rg
               rdup = subprocess.run([sys.executable, '-B', '-m', 'aar2uts', 'generate', str(aar16), '--out', str(out_dir)], capture_output=True, text=True)
               assert rdup.returncode == 2 and json.loads(rdup.stderr)['error']['code'] == 'E_OUTPUT_EXISTS', rdup
+              up_ok = root / 'up-ok'
+              ru0 = subprocess.run([sys.executable, '-B', '-m', 'aar2uts', 'upgrade', str(aar16), str(aar16), '--out', str(up_ok), '--plugin-dir', str(out_dir)], capture_output=True, text=True)
+              assert ru0.returncode == 0 and (up_ok / 'uts-migration.patch').is_file() and (up_ok / 'chaos-regression.json').is_file(), ru0
+              up_brk = root / 'up-brk'
+              ru1 = subprocess.run([sys.executable, '-B', '-m', 'aar2uts', 'upgrade', str(aar16), str(aar4), '--out', str(up_brk)], capture_output=True, text=True)
+              assert ru1.returncode == 1 and json.loads(ru1.stdout)['status'] == 'breaking', ru1
+              ru2 = subprocess.run([sys.executable, '-B', '-m', 'aar2uts', 'upgrade', str(aar16), str(aar16), '--out', str(up_ok)], capture_output=True, text=True)
+              assert ru2.returncode == 2 and json.loads(ru2.stderr)['error']['code'] == 'E_OUTPUT_EXISTS', ru2
           EOF
 
   mcp:

@@ -53,6 +53,17 @@ class McpContractTest(unittest.TestCase):
         self.assertEqual(schema["required"], ["archive_path"])
         self.assertFalse(schema["additionalProperties"])
 
+        up_contract = server.get_upgrade_tool_contract()
+        self.assertEqual(up_contract["name"], "aar2uts_upgrade_audit")
+        self.assertEqual(up_contract["annotations"], {"read_only_hint": True, "open_world_hint": False})
+        up_schema = up_contract["input_schema"]
+        self.assertEqual(
+            set(up_schema["properties"]),
+            {"old_archive", "new_archive", "allow_permission_additions"},
+        )
+        self.assertEqual(up_schema["required"], ["old_archive", "new_archive"])
+        self.assertFalse(up_schema["additionalProperties"])
+
     def test_cli_parity_and_read_only_behavior(self) -> None:
         with tempfile.TemporaryDirectory(prefix="aar2uts-mcp-") as tmp:
             cwd = Path(tmp)
@@ -97,6 +108,43 @@ class McpContractTest(unittest.TestCase):
                 before,
                 {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in before},
             )
+
+    def test_upgrade_audit_mcp_parity_and_read_only_behavior(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="aar2uts-mcp-up-") as tmp:
+            cwd = Path(tmp)
+            old_aar = cwd / "old.aar"
+            new_ok = cwd / "new_ok.aar"
+            new_4k = cwd / "new_4k.aar"
+            old_aar.write_bytes(_make_fixture_aar(16384))
+            new_ok.write_bytes(_make_fixture_aar(16384))
+            new_4k.write_bytes(_make_fixture_aar(4096))
+
+            files_before = sorted(p.name for p in cwd.iterdir())
+            res_ok = server.aar2uts_upgrade_audit(str(old_aar), str(new_ok))
+            self.assertEqual(res_ok.exit_code, 0)
+            self.assertEqual(res_ok.report["status"], "compatible")
+
+            res_brk = server.aar2uts_upgrade_audit(str(old_aar), str(new_4k))
+            self.assertEqual(res_brk.exit_code, 1)
+            self.assertEqual(res_brk.report["status"], "breaking")
+
+            out_cli = cwd / "cli-out"
+            cli_proc = subprocess.run(
+                [sys.executable, "-B", "-m", "aar2uts", "upgrade", "--out", str(out_cli), "--", str(old_aar), str(new_4k)],
+                cwd=ROOT,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(cli_proc.returncode, 1)
+            self.assertEqual(res_brk.report, json.loads(cli_proc.stdout))
+
+            res_err = server.aar2uts_upgrade_audit(str(old_aar), str(cwd / "missing.aar"))
+            self.assertEqual(res_err.exit_code, 2)
+            self.assertEqual(res_err.report["status"], "error")
+
+            # Verify upgrade audit did not write files outside explicit CLI out_cli
+            self.assertEqual(sorted(p.name for p in cwd.iterdir()), sorted([*files_before, "cli-out"]))
 
     def test_launch_and_protocol_errors_raise_tool_error(self) -> None:
         with patch.object(server.subprocess, "run", side_effect=OSError("launch denied")):
@@ -144,14 +192,26 @@ class McpStdioRoundTripTest(unittest.IsolatedAsyncioTestCase):
             )
             async with client:
                 tools = (await client.list_tools()).tools
-                self.assertEqual([t.name for t in tools], ["aar2uts_inspect"])
-                self.assertTrue(tools[0].annotations.read_only_hint)
-                self.assertFalse(tools[0].annotations.open_world_hint)
+                self.assertEqual(
+                    sorted(t.name for t in tools),
+                    ["aar2uts_inspect", "aar2uts_upgrade_audit"],
+                )
+                for tool in tools:
+                    self.assertTrue(tool.annotations.read_only_hint)
+                    self.assertFalse(tool.annotations.open_world_hint)
 
                 res_ok = await client.call_tool("aar2uts_inspect", {"archive_path": "--demo.aar"})
                 self.assertFalse(res_ok.is_error, res_ok.content)
                 self.assertEqual(res_ok.structured_content["exit_code"], 0)
                 self.assertEqual(res_ok.structured_content["report"]["status"], "pass")
+
+                res_up = await client.call_tool(
+                    "aar2uts_upgrade_audit",
+                    {"old_archive": "--demo.aar", "new_archive": "bad4k.aar"},
+                )
+                self.assertFalse(res_up.is_error, res_up.content)
+                self.assertEqual(res_up.structured_content["exit_code"], 1)
+                self.assertEqual(res_up.structured_content["report"]["status"], "breaking")
 
                 res_fail = await client.call_tool("aar2uts_inspect", {"archive_path": "bad4k.aar"})
                 self.assertFalse(res_fail.is_error, res_fail.content)

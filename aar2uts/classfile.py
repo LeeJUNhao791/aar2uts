@@ -13,16 +13,20 @@ from typing import Any
 CLASS_MAGIC = 0xCAFEBABE
 
 ACC_PUBLIC = 0x0001
+ACC_PRIVATE = 0x0002
+ACC_PROTECTED = 0x0004
 ACC_STATIC = 0x0008
 ACC_FINAL = 0x0010
 ACC_SUPER = 0x0020
 ACC_BRIDGE = 0x0040
 ACC_VARARGS = 0x0080
+ACC_NATIVE = 0x0100
 ACC_INTERFACE = 0x0200
 ACC_ABSTRACT = 0x0400
 ACC_SYNTHETIC = 0x1000
 ACC_ANNOTATION = 0x2000
 ACC_ENUM = 0x4000
+ACC_MODULE = 0x8000
 
 _TAG_UTF8 = 1
 _TAG_INTEGER = 3
@@ -332,12 +336,18 @@ def _callback_reasons(java_name: str, kind: str, is_public: bool) -> list[str]:
     return reasons
 
 
-def parse_class_bytes(
-    data: bytes,
-    *,
-    known_classes: set[str] | None = None,
-) -> dict[str, Any]:
-    """Parse JVM .class bytecode strictly using Python stdlib."""
+def _visibility(flags: int) -> str:
+    if flags & ACC_PUBLIC:
+        return "public"
+    if flags & ACC_PROTECTED:
+        return "protected"
+    if flags & ACC_PRIVATE:
+        return "private"
+    return "package"
+
+
+def _parse_class_raw(data: bytes) -> dict[str, Any]:
+    """Decode raw JVM .class headers, constant pool, fields, and methods."""
     reader = _ByteReader(data)
     magic = reader.read_u4()
     if magic != CLASS_MAGIC:
@@ -387,19 +397,20 @@ def parse_class_bytes(
             interfaces.append(iface_name)
 
     fields_count = reader.read_u2()
+    raw_fields: list[dict[str, Any]] = []
     for _ in range(fields_count):
-        reader.read_u2()  # access_flags
-        reader.read_u2()  # name_index
-        reader.read_u2()  # descriptor_index
+        f_flags = reader.read_u2()
+        f_name = _resolve_utf8(cp, reader.read_u2()) or ""
+        f_desc = _resolve_utf8(cp, reader.read_u2()) or ""
         attr_count = reader.read_u2()
         for _ in range(attr_count):
-            reader.read_u2()  # attribute_name_index
+            reader.read_u2()
             attr_len = reader.read_u4()
             reader.read_bytes(attr_len)
+        raw_fields.append({"flags": f_flags, "name": f_name, "descriptor": f_desc})
 
     methods_count = reader.read_u2()
-    constructors: list[dict[str, Any]] = []
-    methods: list[dict[str, Any]] = []
+    raw_methods: list[dict[str, Any]] = []
     for _ in range(methods_count):
         m_flags = reader.read_u2()
         m_name = _resolve_utf8(cp, reader.read_u2()) or ""
@@ -412,44 +423,95 @@ def parse_class_bytes(
             attr_bytes = reader.read_bytes(attr_len)
             if attr_name == "MethodParameters":
                 param_names = _parse_method_parameters_attr(attr_bytes, cp)
+        raw_methods.append({
+            "flags": m_flags,
+            "name": m_name,
+            "descriptor": m_desc,
+            "param_names": param_names,
+        })
 
-        if m_name == "<clinit>":
+    return {
+        "java_name": java_name,
+        "super_name": super_name,
+        "interfaces": interfaces,
+        "access_flags": access_flags,
+        "major_version": major_version,
+        "minor_version": minor_version,
+        "raw_fields": raw_fields,
+        "raw_methods": raw_methods,
+    }
+
+
+def _build_parsed_method(
+    raw_m: dict[str, Any],
+    *,
+    known_classes: set[str] | None = None,
+    include_modifiers: bool = False,
+) -> dict[str, Any]:
+    m_flags = raw_m["flags"]
+    m_name = raw_m["name"]
+    m_desc = raw_m["descriptor"]
+    param_names = raw_m["param_names"]
+    param_descs, ret_desc = parse_method_descriptor(m_desc)
+    params: list[dict[str, str]] = []
+    for p_idx, p_desc in enumerate(param_descs):
+        p_name = (
+            param_names[p_idx]
+            if p_idx < len(param_names) and param_names[p_idx]
+            else f"arg{p_idx}"
+        )
+        params.append({
+            "name": p_name,
+            "descriptor": p_desc,
+            "java_type": jvm_type_to_java(p_desc),
+            "uts_type": jvm_type_to_uts(p_desc, known_classes=known_classes),
+        })
+
+    method_obj: dict[str, Any] = {
+        "name": m_name,
+        "descriptor": m_desc,
+        "is_static": bool(m_flags & ACC_STATIC),
+        "is_varargs": bool(m_flags & ACC_VARARGS),
+        "return_descriptor": ret_desc,
+        "return_java_type": jvm_type_to_java(ret_desc),
+        "return_uts_type": jvm_type_to_uts(ret_desc, known_classes=known_classes),
+        "params": params,
+    }
+    if include_modifiers:
+        method_obj.update({
+            "visibility": _visibility(m_flags),
+            "is_final": bool(m_flags & ACC_FINAL),
+            "is_abstract": bool(m_flags & ACC_ABSTRACT),
+            "is_native": bool(m_flags & ACC_NATIVE),
+        })
+    return method_obj
+
+
+def parse_class_bytes(
+    data: bytes,
+    *,
+    known_classes: set[str] | None = None,
+) -> dict[str, Any]:
+    """Parse JVM .class bytecode strictly using Python stdlib."""
+    raw = _parse_class_raw(data)
+    constructors: list[dict[str, Any]] = []
+    methods: list[dict[str, Any]] = []
+    for raw_m in raw["raw_methods"]:
+        m_flags = raw_m["flags"]
+        if raw_m["name"] == "<clinit>":
             continue
         if not (m_flags & ACC_PUBLIC):
             continue
         if m_flags & (ACC_SYNTHETIC | ACC_BRIDGE):
             continue
-
-        param_descs, ret_desc = parse_method_descriptor(m_desc)
-        params: list[dict[str, str]] = []
-        for p_idx, p_desc in enumerate(param_descs):
-            p_name = (
-                param_names[p_idx]
-                if p_idx < len(param_names) and param_names[p_idx]
-                else f"arg{p_idx}"
-            )
-            params.append({
-                "name": p_name,
-                "descriptor": p_desc,
-                "java_type": jvm_type_to_java(p_desc),
-                "uts_type": jvm_type_to_uts(p_desc, known_classes=known_classes),
-            })
-
-        method_obj = {
-            "name": m_name,
-            "descriptor": m_desc,
-            "is_static": bool(m_flags & ACC_STATIC),
-            "is_varargs": bool(m_flags & ACC_VARARGS),
-            "return_descriptor": ret_desc,
-            "return_java_type": jvm_type_to_java(ret_desc),
-            "return_uts_type": jvm_type_to_uts(ret_desc, known_classes=known_classes),
-            "params": params,
-        }
-        if m_name == "<init>":
+        method_obj = _build_parsed_method(raw_m, known_classes=known_classes)
+        if raw_m["name"] == "<init>":
             constructors.append(method_obj)
         else:
             methods.append(method_obj)
 
+    access_flags = raw["access_flags"]
+    java_name = raw["java_name"]
     kind = _class_kind(access_flags)
     is_public = bool(access_flags & ACC_PUBLIC)
     is_synthetic = bool(access_flags & ACC_SYNTHETIC)
@@ -465,13 +527,74 @@ def parse_class_bytes(
         "is_synthetic": is_synthetic,
         "is_callback_candidate": bool(cb_reasons),
         "callback_reasons": cb_reasons,
-        "super_class": super_name,
-        "interfaces": interfaces,
-        "major_version": major_version,
-        "minor_version": minor_version,
+        "super_class": raw["super_name"],
+        "interfaces": raw["interfaces"],
+        "major_version": raw["major_version"],
+        "minor_version": raw["minor_version"],
         "constructors": constructors,
         "methods": methods,
         "parser_engine": "python",
+    }
+
+
+def parse_class_api_surface(data: bytes) -> dict[str, Any]:
+    """Parse public and protected JVM class, field, and method surface for compatibility diffing."""
+    raw = _parse_class_raw(data)
+    access_flags = raw["access_flags"]
+    java_name = raw["java_name"]
+    pkg, _, simple = java_name.rpartition(".")
+
+    fields: list[dict[str, Any]] = []
+    for raw_f in raw["raw_fields"]:
+        f_flags = raw_f["flags"]
+        if f_flags & ACC_SYNTHETIC:
+            continue
+        vis = _visibility(f_flags)
+        if vis not in ("public", "protected"):
+            continue
+        f_desc = raw_f["descriptor"]
+        parse_type_descriptor(f_desc)
+        fields.append({
+            "name": raw_f["name"],
+            "descriptor": f_desc,
+            "java_type": jvm_type_to_java(f_desc),
+            "visibility": vis,
+            "is_static": bool(f_flags & ACC_STATIC),
+            "is_final": bool(f_flags & ACC_FINAL),
+        })
+
+    methods: list[dict[str, Any]] = []
+    for raw_m in raw["raw_methods"]:
+        m_flags = raw_m["flags"]
+        if raw_m["name"] == "<clinit>":
+            continue
+        if m_flags & (ACC_SYNTHETIC | ACC_BRIDGE):
+            continue
+        vis = _visibility(m_flags)
+        if vis not in ("public", "protected"):
+            continue
+        methods.append(_build_parsed_method(raw_m, include_modifiers=True))
+
+    return {
+        "java_name": java_name,
+        "simple_name": simple,
+        "package": pkg,
+        "kind": _class_kind(access_flags),
+        "visibility": _visibility(access_flags),
+        "is_public": bool(access_flags & ACC_PUBLIC),
+        "is_interface": bool(access_flags & ACC_INTERFACE),
+        "is_final": bool(access_flags & ACC_FINAL),
+        "is_abstract": bool(access_flags & ACC_ABSTRACT),
+        "is_enum": bool(access_flags & ACC_ENUM),
+        "is_annotation": bool(access_flags & ACC_ANNOTATION),
+        "is_synthetic": bool(access_flags & ACC_SYNTHETIC),
+        "is_module": bool(access_flags & ACC_MODULE),
+        "super_class": raw["super_name"],
+        "interfaces": sorted(raw["interfaces"]),
+        "major_version": raw["major_version"],
+        "minor_version": raw["minor_version"],
+        "fields": fields,
+        "methods": methods,
     }
 
 

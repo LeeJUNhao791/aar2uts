@@ -1,5 +1,7 @@
 """aar2uts: Pure-Python Android AAR/JAR inspector and uni-app UTS plugin scaffold generator."""
 
+__version__ = "0.2.0-preview.1"
+
 from .errors import (
     E_ARCHIVE,
     E_ARGUMENT,
@@ -12,8 +14,7 @@ from .errors import (
 )
 from .generator import generate_uts_plugin
 from .parser import inspect_archive
-
-__version__ = "0.1.0-preview.1"
+from .upgrade import audit_archive_upgrade, run_upgrade_to_dir
 
 __all__ = [
     "__version__",
@@ -27,4 +28,6 @@ __all__ = [
     "E_PARSE",
     "inspect_archive",
     "generate_uts_plugin",
+    "audit_archive_upgrade",
+    "run_upgrade_to_dir",
 ]
