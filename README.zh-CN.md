@@ -8,6 +8,8 @@
 
 仅使用 Python 3.11+ 标准库静态分析 Android `.aar` / `.jar` 归档、生成 uni-app UTS Android 插件脚手架，并执行四维 SDK 升级兼容性审计（`aar2uts upgrade`），输出升级报告、只读 UTS 迁移补丁预览及 `droid-chaos` Scenario v1 回归草稿。
 
+![aar2uts 15 秒终端实机演示（inspect、generate 与四维升级审计）](docs/assets/aar2uts-demo.gif)
+
 ![aar2uts 静态分析、UTS 脚手架生成与四维升级审计流程](docs/assets/aar2uts-demo.svg)
 
 > **仅做静态检查、脚手架与只读升级预览**：核心 `aar2uts` 零第三方依赖、零 JDK 要求。生成的 UTS 脚手架与 `uts-migration.patch` 补丁预览均保留 `@UTSJS.keepAlive` 与 `activeSubscriptionId` 过期订阅防护骨架，仍需在 HBuilderX 中打 Android 自定义调试基座并在真机验证。仓库内的测试夹具均为合成（synthetic）数据。

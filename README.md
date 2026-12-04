@@ -8,6 +8,8 @@
 
 Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, and run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`) producing compatibility reports, a read-only UTS bridge patch preview, and a `droid-chaos` Scenario v1 draft — using only Python 3.11+ standard library modules.
 
+![aar2uts 15-second terminal demo showing inspect, generate, and 4-D upgrade audit](docs/assets/aar2uts-demo.gif)
+
 ![aar2uts static inspection, uni-app UTS scaffold generation, and 4-D upgrade audit pipeline](docs/assets/aar2uts-demo.svg)
 
 > **Static inspection, scaffold & read-only upgrade previews only**: Core `aar2uts` needs zero third-party packages and zero JDK. Generated UTS scaffolds and `uts-migration.patch` previews embed `@UTSJS.keepAlive` and `activeSubscriptionId` staleness guards, and must still be compiled in an HBuilderX custom Android debug base and verified on a physical device. All bundled test fixtures are synthetic.
