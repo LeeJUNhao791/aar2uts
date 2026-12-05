@@ -126,3 +126,5 @@ Agent 使用指引见 [SKILL.md](SKILL.md)。
 ## 参与贡献与许可
 
 请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CHANGELOG.md](CHANGELOG.md)。本项目基于 [MIT License](LICENSE) 开源。
+
+See [PageGuard upgrade advisories / 16KB 升级建议](docs/pageguard.md) for native-byte hashes and supplier rebuild actions without changing upgrade exit semantics.

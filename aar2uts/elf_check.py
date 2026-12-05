@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import struct
 from typing import Any
 from zipfile import ZipFile
@@ -323,6 +324,7 @@ def inspect_elf_for_upgrade(
 ) -> dict[str, Any]:
     """Inspect ELF PT_LOAD 16 KB alignment (with congruence) plus .dynsym JNI symbols."""
     report = check_elf_bytes(data, entry_name=entry_name, expected_abi=expected_abi)
+    report["sha256"] = hashlib.sha256(data).hexdigest()
     abi = expected_abi or _expected_abi_from_entry(entry_name) or "unknown"
     lib_name = entry_name.rsplit("/", 1)[-1]
     report["abi"] = abi

@@ -4,6 +4,10 @@ Dates are recorded in UTC.
 
 ## Unreleased
 
+- Restore Python 3.11 import compatibility for the ABI mismatch message and reject duplicate ZIP member names before native hash attribution.
+
+- Add native-entry SHA-256 and additive `pageguard` upgrade advice with archive/native hashes, supplier rebuild actions and explicit unknown origin/runtime boundaries. Existing upgrade flags, six artifacts and regression-based exit codes are unchanged.
+
 ## [v0.2.0-preview.1](https://github.com/LeeJUNhao791/aar2uts/releases/tag/v0.2.0-preview.1) - 2026-12-03
 
 - Add `aar2uts upgrade <old_archive> <new_archive> --out <new_dir> [--plugin-dir <existing_uts_plugin>] [--allow-permission-additions]` (`aar2uts/upgrade.py`) performing a 4-dimensional pure-Python static upgrade audit across:
