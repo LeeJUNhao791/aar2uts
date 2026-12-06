@@ -227,7 +227,7 @@ def _diff_native_and_page_size(
                 "subject": lib["entry"],
                 "message": (
                     f"{lib['entry']} declares ABI {lib['abi']} by directory path, "
-                    f"but ELF header identifies {lib['detected_abi'] or f'machine={lib['e_machine']}'}."
+                    f"but ELF header identifies {lib['detected_abi'] or ('machine=' + str(lib['e_machine']))}."
                 ),
                 "details": item,
             })
@@ -384,6 +384,7 @@ def _diff_native_and_page_size(
     def _serialize_jni(lib: dict[str, Any]) -> dict[str, Any]:
         return {
             "entry": lib["entry"],
+            "sha256": lib.get("sha256"),
             "abi": lib["abi"],
             "library": lib["library"],
             "detected_abi": lib["detected_abi"],
@@ -396,6 +397,7 @@ def _diff_native_and_page_size(
     def _serialize_page(lib: dict[str, Any]) -> dict[str, Any]:
         return {
             "entry": lib["entry"],
+            "sha256": lib.get("sha256"),
             "abi": lib["abi"],
             "library": lib["library"],
             "elf_class": lib["elf_class"],
@@ -2055,6 +2057,36 @@ def _render_upgrade_html(report: dict[str, Any], patch_text: str) -> str:
     )
 
 
+
+def _pageguard_advisory(old_scan: dict[str, Any], new_scan: dict[str, Any]) -> dict[str, Any]:
+    libraries: dict[str, list[dict[str, Any]]] = {}
+    actions = []
+    for side, scan in (("old", old_scan), ("new", new_scan)):
+        entries = []
+        for key in sorted(scan["elf_details"]):
+            lib = scan["elf_details"][key]
+            category = ("needs_evidence" if lib["status"] == "invalid_elf" else
+                        "supplier_upgrade" if lib["elf_class"] == 64 and lib["status"] == "fail" else "none")
+            entry = {"entry": lib["entry"], "abi": lib["abi"], "sha256": lib.get("sha256"),
+                     "archive_sha256": scan["sha256"], "elf": lib["status"],
+                     "source_kind": "unknown", "remediation": category}
+            entries.append(entry)
+            if side == "new" and category == "supplier_upgrade":
+                actions.append({"entry": lib["entry"], "sha256": lib.get("sha256"),
+                                "archive_sha256": scan["sha256"], "action": "request_16kb_rebuilt_aar",
+                                "issue_created": False})
+        libraries[side] = entries
+    return {"schema_version": 1, "libraries": libraries, "supplier_actions": actions,
+            "guidance": "NDK r28+ defaults to 16KB ELF alignment. For r27 and lower, rebuild source with "
+                        "-Wl,-z,max-page-size=16384 and -Wl,-z,common-page-size=16384. "
+                        "Flags cannot repair a precompiled .so. Request a rebuilt SDK or a supported version; "
+                        "an archive filename or UTS plugin directory alone does not establish Maven/UTS origin.",
+            "final_apk_verified": False, "relro_verified": False, "device_verified": False,
+            "note": "Additive static advice only; upgrade exit_code still describes old/new regressions. "
+                    "A preexisting unaligned library can keep upgrade exit 0 and still require supplier action. "
+                    "Recheck final APK ZIP packaging, AAB-to-APK delivery, RELRO and 16KB device runtime separately."}
+
+
 def _compute_upgrade_bundle(
     old_archive: str | Path,
     new_archive: str | Path,
@@ -2156,6 +2188,7 @@ def _compute_upgrade_bundle(
             "jvm_api": jvm_report,
             "manifest": manifest_report,
         },
+        "pageguard": _pageguard_advisory(old_scan, new_scan),
         "uts_migration": uts_summary,
         "chaos_regression": chaos_meta,
         "artifacts": {

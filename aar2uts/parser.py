@@ -40,8 +40,12 @@ def _validate_zip_entry_name(name: str) -> None:
 def _validate_archive_entries(archive: ZipFile, path_str: str) -> list[str]:
     total_uncompressed = 0
     files: list[str] = []
+    seen: set[str] = set()
     for info in archive.infolist():
         _validate_zip_entry_name(info.filename)
+        if info.filename in seen:
+            raise Aar2UtsError(E_ARCHIVE, f"Duplicate ZIP entry: {info.filename!r}", path=path_str)
+        seen.add(info.filename)
         if info.is_dir():
             continue
         if info.file_size > MAX_ENTRY_BYTES:
