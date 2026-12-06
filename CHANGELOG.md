@@ -4,6 +4,8 @@ Dates are recorded in UTC.
 
 ## v0.2.0-preview.2 - Unreleased
 
+- Report the same source version in MCP initialization metadata, CLI output and upgrade reports.
+
 - Restore Python 3.11 import compatibility for the ABI mismatch message and reject duplicate ZIP member names before native hash attribution.
 
 - Add native-entry SHA-256 and additive `pageguard` upgrade advice with archive/native hashes, supplier rebuild actions and explicit unknown origin/runtime boundaries. Existing upgrade flags, six artifacts and regression-based exit codes are unchanged.

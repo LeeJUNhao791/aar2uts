@@ -10,6 +10,8 @@ import subprocess
 import sys
 from typing import Any
 
+from aar2uts import __version__
+
 try:
     from mcp.server import MCPServer
     from mcp.server.mcpserver.exceptions import ToolError
@@ -207,7 +209,7 @@ def aar2uts_upgrade_audit(
 
 
 if HAS_MCP:
-    mcp = MCPServer("aar2uts")
+    mcp = MCPServer("aar2uts", version=__version__)
     _ro = ToolAnnotations(read_only_hint=True, open_world_hint=False)
     mcp.tool(annotations=_ro)(aar2uts_inspect)
     mcp.tool(annotations=_ro)(aar2uts_upgrade_audit)
