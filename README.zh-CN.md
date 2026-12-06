@@ -8,6 +8,8 @@
 
 仅使用 Python 3.11+ 标准库静态分析 Android `.aar` / `.jar` 归档、生成 uni-app UTS Android 插件脚手架，并执行四维 SDK 升级兼容性审计（`aar2uts upgrade`），输出升级报告、只读 UTS 迁移补丁预览及 `droid-chaos` Scenario v1 回归草稿。
 
+当前源码候选版为 **v0.2.0-preview.2**（尚未发布）。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前源码版本。
+
 ![aar2uts 15 秒终端实机演示（inspect、generate 与四维升级审计）](docs/assets/aar2uts-demo.gif)
 
 ![aar2uts 静态分析、UTS 脚手架生成与四维升级审计流程](docs/assets/aar2uts-demo.svg)
