@@ -2,7 +2,7 @@
 
 Dates are recorded in UTC.
 
-## v0.2.0-preview.2 - Unreleased
+## v0.2.0-preview.2 - 2026-12-07
 
 - Report the same source version in MCP initialization metadata, CLI output and upgrade reports.
 

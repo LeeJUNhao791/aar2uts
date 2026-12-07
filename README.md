@@ -8,7 +8,7 @@
 
 Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, and run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`) producing compatibility reports, a read-only UTS bridge patch preview, and a `droid-chaos` Scenario v1 draft — using only Python 3.11+ standard library modules.
 
-Current source candidate: **v0.2.0-preview.2** (unpublished). See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the source version.
+Current source preview: **v0.2.0-preview.2**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the source version.
 
 ![aar2uts 15-second terminal demo showing inspect, generate, and 4-D upgrade audit](docs/assets/aar2uts-demo.gif)
 
