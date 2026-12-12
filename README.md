@@ -31,6 +31,9 @@ python -m aar2uts generate path/to/vendor-sdk.aar --out path/to/new-uts-plugin -
 python -m aar2uts upgrade path/to/sdk-v1.aar path/to/sdk-v2.aar --out path/to/upgrade-audit \
   --plugin-dir path/to/existing-uts-plugin
 
+# 4. Check the absolute current ELF64 state of local/explicitly resolved plugin AARs
+python -m aar2uts audit-16k path/to/existing-uts-plugin --json
+
 # Run the full synthetic unit test suite
 python -B -m unittest discover -s tests -v
 ```
@@ -38,6 +41,12 @@ python -B -m unittest discover -s tests -v
 The pure-Python `.class` parser runs first. If it cannot parse a class, `inspect` / `generate` automatically tries JDK `javap` when available on `PATH`; otherwise it records a skipped-class warning. Optional `--javap` additionally requests javap inspection of successfully parsed classes. Review warnings and `parser_engine` fields; inspection coverage can differ between environments.
 
 ## What `aar2uts` checks
+
+[`audit-16k`](docs/audit-16k.md) adds an absolute current-state plugin AAR check,
+with archive/native hashes and optional Toolkit resolved dependency evidence.
+Its exits are 0 (specified scope passed), 1 (known failure) and 2 (incomplete,
+unsupported or no applicable ELF64 input). It does not change the relative
+`upgrade` exits below or verify final APK packaging/runtime.
 
 1. **Archive & ZIP safety (`aar2uts/parser.py`)**:
    - Validates ZIP structure and CRCs, rejects zip-slip / unsafe entry paths and oversized archives, requires `AndroidManifest.xml` for `.aar` inputs, and records input SHA-256 snapshots.

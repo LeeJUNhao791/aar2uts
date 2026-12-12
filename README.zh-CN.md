@@ -1,5 +1,11 @@
 # aar2uts
 
+新增 [`audit-16k <插件目录> --json`](docs/audit-16k.md)：只读检查本地 AAR 与显式解析
+依赖清单中的实际字节，输出插件→AAR SHA-256→entry/ABI→原生字节 SHA-256→ELF。
+这是当前状态的绝对检查：完整范围通过为 0，已知不合规为 1，缺失/不支持/损坏输入或
+没有适用 ELF64 为 2；不改变旧 `upgrade` 相对比较语义。仅声明 Maven 坐标不能证明
+实际依赖来源，也不代表最终 APK、RELRO 或 16KB 设备运行已验证。
+
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 [![CI](https://github.com/LeeJUNhao791/aar2uts/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeJUNhao791/aar2uts/actions/workflows/ci.yml)
