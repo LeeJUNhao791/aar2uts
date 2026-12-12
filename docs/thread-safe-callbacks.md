@@ -52,6 +52,16 @@ The observed local toolchain set is HBuilderX about plugin
 These observed component versions are not one asserted unified latest version.
 Generation itself sets `hbuilderx_compiled: false` and `device_verified: false`.
 
+On 2026-12-12, an independent copy of the known starter listener and the
+generated source-fixture plugin both passed the existing real UTS compiler's
+UTS-to-Kotlin stage and bundled Kotlin JVM type compilation against actual
+uni-app runtime JARs. [The finite compile record](callback-compile-20261212.json)
+binds their source revisions, input/UTS hashes, observed component versions and
+exit codes. This covers those two module/type compilation scenes only; full
+HBuilderX project builds, APK packaging, JS/UTS bridge delivery and Android
+dispatch/device behavior remain unverified. Generation flags still describe
+generation itself, which does not run a compiler.
+
 Python tests cover default behavior, supported/refused signatures, CLI output
 and create-only behavior. If Node is on PATH, the synthetic generated source
 is also executed after removing its limited UTS type syntax, using a
