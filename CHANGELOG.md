@@ -2,6 +2,12 @@
 
 Dates are recorded in UTC.
 
+## v0.3.0-preview.1 - candidate 2026-12-12
+
+- Add the absolute `audit-16k <plugin-dir> --json` command for local and explicitly resolved AAR bytes, with plugin/container/native hashes, supplied-origin evidence and supplier rebuild actions. Its exits are pass 0, fail 1 and unable 2 (including no applicable ELF64); incomplete scope blocks even when partial failures are visible. Existing relative upgrade/MCP contracts are unchanged.
+- Add opt-in `generate --thread-safe-callbacks` for direct single-method void/String interfaces on the uni-app Vue 3 Android / HBuilderX 5.07 template baseline. Retain keepAlive/tokens and recheck the token inside queued main-dispatch delivery. Unsupported/unknown signatures fail before output creation; default generation is unchanged.
+- Add synthetic input, actual module-CLI and deterministic mock scheduler regressions. Final APK/RELRO, dependency-graph authenticity, UTS compilation and physical-device bridge behavior remain separate validation layers.
+
 ## v0.2.0-preview.2 - 2026-12-07
 
 - Report the same source version in MCP initialization metadata, CLI output and upgrade reports.

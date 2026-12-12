@@ -67,6 +67,10 @@ def _build_parser() -> _JsonArgumentParser:
         help="Optional uni-app plugin ID (defaults to slug derived from filename/package).",
     )
     gen_p.add_argument(
+        "--thread-safe-callbacks", action="store_true",
+        help="Opt-in uni-app Android/5.07 main-dispatch preview for direct single-method void/String callbacks.",
+    )
+    gen_p.add_argument(
         "--javap",
         action="store_true",
         help="Optionally invoke JDK javap if installed on PATH.",
@@ -119,6 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.out,
                 plugin_id=args.plugin_id,
                 use_javap=args.javap,
+                thread_safe_callbacks=args.thread_safe_callbacks,
             )
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0

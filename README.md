@@ -8,7 +8,7 @@
 
 Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, and run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`) producing compatibility reports, a read-only UTS bridge patch preview, and a `droid-chaos` Scenario v1 draft — using only Python 3.11+ standard library modules.
 
-Current source preview: **v0.2.0-preview.2**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the source version.
+Current source preview: **v0.3.0-preview.1**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the source version.
 
 ![aar2uts 15-second terminal demo showing inspect, generate, and 4-D upgrade audit](docs/assets/aar2uts-demo.gif)
 
@@ -93,6 +93,14 @@ Stable error codes: `E_ARGUMENT`, `E_NOT_FOUND`, `E_ARCHIVE`, `E_OUTPUT_EXISTS`,
 `generate` can return `0` and create a scaffold even when native alignment inspection fails. Check its `native_libs` and `warnings` fields; scaffold creation does not mean the SDK passed inspection. Use `inspect` or `upgrade` when gating on alignment or compatibility.
 
 ## Generated UTS scaffold layout (`generate`)
+
+Optional [`--thread-safe-callbacks`](docs/thread-safe-callbacks.md) creates a
+uni-app Vue 3 Android / HBuilderX 5.07 template for direct single-method void
+interfaces with zero or String parameters. Delivery uses the platform main
+dispatcher and rechecks the subscription inside each queued closure. Unsupported
+signatures (including synchronous return values) exit 2 before output creation;
+default generation is unchanged. This preview still requires SDK contract,
+HBuilderX and device verification.
 
 `generate` requires a non-existent `--out` target (even an empty directory is refused with exit code `2`) whose parent directory already exists:
 

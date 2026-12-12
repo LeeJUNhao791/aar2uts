@@ -1,5 +1,11 @@
 # aar2uts
 
+生成器可选 [`--thread-safe-callbacks`](docs/thread-safe-callbacks.md)：面向 uni-app
+Vue 3 Android / HBuilderX 5.07 的主线程派发模板预览；首版只支持单 void 方法、
+无参数或 String 参数的普通直接接口。闭包真正执行时再检查订阅编号；同步返回值、
+数组或未知签名会在创建输出前退出 2。默认生成行为保留。仍需核对 SDK 线程约定、
+UTS 编译与设备运行，不能据此宣称已排除闪退。
+
 新增 [`audit-16k <插件目录> --json`](docs/audit-16k.md)：只读检查本地 AAR 与显式解析
 依赖清单中的实际字节，输出插件→AAR SHA-256→entry/ABI→原生字节 SHA-256→ELF。
 这是当前状态的绝对检查：完整范围通过为 0，已知不合规为 1，缺失/不支持/损坏输入或
@@ -14,7 +20,7 @@
 
 仅使用 Python 3.11+ 标准库静态分析 Android `.aar` / `.jar` 归档、生成 uni-app UTS Android 插件脚手架，并执行四维 SDK 升级兼容性审计（`aar2uts upgrade`），输出升级报告、只读 UTS 迁移补丁预览及 `droid-chaos` Scenario v1 回归草稿。
 
-当前源码预览版为 **v0.2.0-preview.2**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前源码版本。
+当前源码预览版为 **v0.3.0-preview.1**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前源码版本。
 
 ![aar2uts 15 秒终端实机演示（inspect、generate 与四维升级审计）](docs/assets/aar2uts-demo.gif)
 
