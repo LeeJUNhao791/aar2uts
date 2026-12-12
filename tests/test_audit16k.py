@@ -168,6 +168,11 @@ class PluginAuditTest(unittest.TestCase):
                 self.assertEqual(report["exit_code"], 2)
 
     def test_json_nesting_limit_is_structured_unable_at_every_json_entry(self):
+        alias = self.root / "path-alias"
+        alias.mkdir()
+        self.plugin = alias / ".." / "plugin"
+        self.assertEqual(self.plugin.resolve(), (self.root / "plugin").resolve())
+        self.assertNotEqual(str(self.plugin), str(self.plugin.resolve()))
         (self.libs / "sdk.aar").write_bytes(aar())
         module = self.root / "resolved-module"
         module_libs = module / "utssdk/app-android/libs"
@@ -195,7 +200,7 @@ class PluginAuditTest(unittest.TestCase):
                     report = json.loads(proc.stdout)
                     self.assertEqual(report["status"], "unable")
                     self.assertTrue(any("nesting limit" in item["message"] for item in report["errors"]))
-                    self.assertTrue(any(str(path) in item["message"] for item in report["errors"]))
+                    self.assertTrue(any(str(path.resolve()) in item["message"] for item in report["errors"]))
                     self.assertEqual(before, {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in before})
                 finally:
                     path.write_bytes(original)
