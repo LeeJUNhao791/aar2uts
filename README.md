@@ -8,7 +8,7 @@
 
 Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, and run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`) producing compatibility reports, a read-only UTS bridge patch preview, and a `droid-chaos` Scenario v1 draft — using only Python 3.11+ standard library modules.
 
-Current source preview: **v0.2.0-preview.2**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the source version.
+Current source preview: **v0.3.0-preview.1**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the source version.
 
 ![aar2uts 15-second terminal demo showing inspect, generate, and 4-D upgrade audit](docs/assets/aar2uts-demo.gif)
 
@@ -31,6 +31,9 @@ python -m aar2uts generate path/to/vendor-sdk.aar --out path/to/new-uts-plugin -
 python -m aar2uts upgrade path/to/sdk-v1.aar path/to/sdk-v2.aar --out path/to/upgrade-audit \
   --plugin-dir path/to/existing-uts-plugin
 
+# 4. Check the absolute current ELF64 state of local/explicitly resolved plugin AARs
+python -m aar2uts audit-16k path/to/existing-uts-plugin --json
+
 # Run the full synthetic unit test suite
 python -B -m unittest discover -s tests -v
 ```
@@ -38,6 +41,12 @@ python -B -m unittest discover -s tests -v
 The pure-Python `.class` parser runs first. If it cannot parse a class, `inspect` / `generate` automatically tries JDK `javap` when available on `PATH`; otherwise it records a skipped-class warning. Optional `--javap` additionally requests javap inspection of successfully parsed classes. Review warnings and `parser_engine` fields; inspection coverage can differ between environments.
 
 ## What `aar2uts` checks
+
+[`audit-16k`](docs/audit-16k.md) adds an absolute current-state plugin AAR check,
+with archive/native hashes and optional Toolkit resolved dependency evidence.
+Its exits are 0 (specified scope passed), 1 (known failure) and 2 (incomplete,
+unsupported or no applicable ELF64 input). It does not change the relative
+`upgrade` exits below or verify final APK packaging/runtime.
 
 1. **Archive & ZIP safety (`aar2uts/parser.py`)**:
    - Validates ZIP structure and CRCs, rejects zip-slip / unsafe entry paths and oversized archives, requires `AndroidManifest.xml` for `.aar` inputs, and records input SHA-256 snapshots.
@@ -84,6 +93,14 @@ Stable error codes: `E_ARGUMENT`, `E_NOT_FOUND`, `E_ARCHIVE`, `E_OUTPUT_EXISTS`,
 `generate` can return `0` and create a scaffold even when native alignment inspection fails. Check its `native_libs` and `warnings` fields; scaffold creation does not mean the SDK passed inspection. Use `inspect` or `upgrade` when gating on alignment or compatibility.
 
 ## Generated UTS scaffold layout (`generate`)
+
+Optional [`--thread-safe-callbacks`](docs/thread-safe-callbacks.md) creates a
+uni-app Vue 3 Android / HBuilderX 5.07 template for direct single-method void
+interfaces with zero or String parameters. Delivery uses the platform main
+dispatcher and rechecks the subscription inside each queued closure. Unsupported
+signatures (including synchronous return values) exit 2 before output creation;
+default generation is unchanged. This preview still requires SDK contract,
+HBuilderX and device verification.
 
 `generate` requires a non-existent `--out` target (even an empty directory is refused with exit code `2`) whose parent directory already exists:
 

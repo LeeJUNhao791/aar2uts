@@ -145,7 +145,7 @@ def _format_params_ts(params: list[dict[str, str]], *, cross_platform: bool = Tr
     return ", ".join(parts)
 
 
-def _render_package_json(plugin_id: str, report: dict[str, Any]) -> str:
+def _render_package_json(plugin_id: str, report: dict[str, Any], *, thread_safe_callbacks: bool = False) -> str:
     filename = report["input"]["filename"]
     pkg = report["manifest"].get("package")
     display = _to_pascal(plugin_id)
@@ -158,7 +158,7 @@ def _render_package_json(plugin_id: str, report: dict[str, Any]) -> str:
         "version": "0.1.0",
         "description": desc,
         "keywords": ["UTS", "Android", "AAR"],
-        "engines": {"HBuilderX": "^4.0"},
+        "engines": {"HBuilderX": "^5.07" if thread_safe_callbacks else "^4.0"},
         "dcloudext": {"type": "uts"},
         "uni_modules": {"dependencies": [], "encrypt": []},
     }
@@ -371,6 +371,7 @@ def _render_listener_anon_class(
     indent: str = "  ",
     listener_var: str = "listener",
     callback_var: str = "callback",
+    thread_safe_callbacks: bool = False,
 ) -> list[str]:
     simple = cb["simple_name"]
     is_single = len(cb["methods"]) == 1
@@ -399,7 +400,15 @@ def _render_listener_anon_class(
         else:
             call_expr = f"{callback_var}.{m['name']}?.({args_str})"
         if ret_type == "void":
-            lines.append(f"{indent}    {call_expr}")
+            if thread_safe_callbacks:
+                lines.extend([
+                    f'{indent}    UTSAndroid.getDispatcher("main").async((_) => {{',
+                    f"{indent}      if (subscriptionId !== activeSubscriptionId) return",
+                    f"{indent}      {call_expr}",
+                    f"{indent}    }}, null)",
+                ])
+            else:
+                lines.append(f"{indent}    {call_expr}")
         else:
             lines.append(f"{indent}    return {call_expr}")
         lines.append(f"{indent}  }}")
@@ -407,7 +416,7 @@ def _render_listener_anon_class(
     return lines
 
 
-def _render_index_uts(report: dict[str, Any], plan: dict[str, Any]) -> str:
+def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_safe_callbacks: bool = False) -> str:
     manifest = report["manifest"]
     native = report["native_libs"]
     lines: list[str] = [
@@ -426,6 +435,8 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any]) -> str:
 
     for java_name, simple in sorted(plan["imports_needed"].items()):
         lines.append(f"import {simple} from '{java_name}'")
+    if thread_safe_callbacks:
+        lines.append("import { UTSAndroid } from 'io.dcloud.uts'")
 
     interface_imports: list[str] = []
     for cb in plan["cb_entries"]:
@@ -500,6 +511,7 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any]) -> str:
                         indent="  ",
                         listener_var=listener_var,
                         callback_var=cb_pname,
+                        thread_safe_callbacks=thread_safe_callbacks,
                     )
                 )
             target = (
@@ -560,7 +572,7 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any]) -> str:
             "@UTSJS.keepAlive",
             f"export function {cb['skeleton_fn_name']}(callback: {cb['cb_type_name']}): boolean {{",
             "  const subscriptionId = ++activeSubscriptionId",
-            *_render_listener_anon_class(cb, indent="  "),
+            *_render_listener_anon_class(cb, indent="  ", thread_safe_callbacks=thread_safe_callbacks),
             f"  // TODO: Register `listener` with your SDK and return registration status.",
             "  return listener != null",
             "}",
@@ -586,7 +598,7 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _render_generated_readme(plugin_id: str, report: dict[str, Any]) -> str:
+def _render_generated_readme(plugin_id: str, report: dict[str, Any], *, thread_safe_callbacks: bool = False) -> str:
     manifest = report["manifest"]
     native = report["native_libs"]
     lines: list[str] = [
@@ -643,6 +655,23 @@ def _render_generated_readme(plugin_id: str, report: dict[str, Any]) -> str:
             lines.append(f"- `{cb['java_name']}` ({cb['kind']})")
         lines.append("")
 
+    if thread_safe_callbacks:
+        lines.extend([
+            "## Optional main-dispatch template preview",
+            "",
+            "Target: uni-app Vue 3 Android / HBuilderX 5.07. uni-app x is not covered by this preview.",
+            "Only direct single-method void interfaces with zero or String parameters are supported.",
+            'Delivery uses `UTSAndroid.getDispatcher("main").async` and checks the captured subscription ID again inside the queued closure.',
+            "Call `invalidateSubscriptionGuard()` from both `onHide` and `onUnload` before releasing the native listener; review inferred stop-method wiring.",
+            "This changes delivery timing to asynchronous. Confirm the SDK permits that timing; static signatures cannot prove its threading contract.",
+            "Receiver and SDK exceptions are not caught. Do not use this for synchronous return-value callbacks.",
+            "The dispatcher API is present in the frozen 5.07 baseline; current DCloud docs deprecate it in favor of createWorker. This is not a latest-version compatibility claim.",
+            "HBuilderX compilation and physical-device bridge behavior are unverified by generation. Deterministic scheduler tests are not runtime proof.",
+            "https://doc.dcloud.net.cn/uni-app-x/plugin/uts-for-android.html#_2-4-线程环境差异",
+            "https://doc.dcloud.net.cn/uni-app-x/uts/utsandroid.html#getdispatcher",
+            "",
+        ])
+
     lines.extend([
         "## Next Steps in HBuilderX",
         "",
@@ -655,12 +684,30 @@ def _render_generated_readme(plugin_id: str, report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _validate_thread_safe_callbacks(report: dict[str, Any]) -> None:
+    classes = {cls["java_name"]: cls for cls in report["classes"]}
+    callbacks = report["callback_interfaces"]
+    unsupported = []
+    for cb in callbacks:
+        cls = classes[cb["java_name"]]
+        methods = cb["methods"]
+        if (cb["kind"] != "interface" or cls.get("interfaces") or cls.get("parser_engine") != "python"
+                or len(methods) != 1 or methods[0]["return_descriptor"] != "V"
+                or methods[0]["is_static"] or any(p["descriptor"] != "Ljava/lang/String;" for p in methods[0]["params"])):
+            unsupported.append(cb["java_name"])
+    if (not callbacks or unsupported or any("Skipped unreadable class" in warning for warning in report["warnings"])
+            or any(cls["simple_name"] == "UTSAndroid" for cls in classes.values())):
+        raise Aar2UtsError(E_ARGUMENT, "--thread-safe-callbacks preview supports only direct single-method void interfaces with zero or String parameters; unsupported/unknown callback surface: "
+                          + (", ".join(unsupported) or "no fully supported surface"))
+
+
 def generate_uts_plugin(
     archive_path: str | Path,
     output_dir: str | Path,
     *,
     plugin_id: str | None = None,
     use_javap: bool = False,
+    thread_safe_callbacks: bool = False,
 ) -> dict[str, Any]:
     """Inspect archive and write a new uni-app UTS plugin directory without overwriting."""
     out_path = Path(output_dir)
@@ -679,6 +726,8 @@ def generate_uts_plugin(
         )
 
     report, raw_bytes = read_and_inspect_archive(archive_path, use_javap=use_javap)
+    if thread_safe_callbacks:
+        _validate_thread_safe_callbacks(report)
     resolved_id = (
         validate_plugin_id(plugin_id)
         if plugin_id is not None
@@ -687,11 +736,11 @@ def generate_uts_plugin(
 
     plan = _build_uts_plan(report)
     files_text: dict[str, str] = {
-        "package.json": _render_package_json(resolved_id, report),
+        "package.json": _render_package_json(resolved_id, report, thread_safe_callbacks=thread_safe_callbacks),
         "utssdk/interface.uts": _render_interface_uts(report, plan),
         "utssdk/app-android/config.json": _render_config_json(report),
-        "utssdk/app-android/index.uts": _render_index_uts(report, plan),
-        "README-generated.md": _render_generated_readme(resolved_id, report),
+        "utssdk/app-android/index.uts": _render_index_uts(report, plan, thread_safe_callbacks=thread_safe_callbacks),
+        "README-generated.md": _render_generated_readme(resolved_id, report, thread_safe_callbacks=thread_safe_callbacks),
     }
     lib_rel = f"utssdk/app-android/libs/{report['input']['filename']}"
 
@@ -717,7 +766,7 @@ def generate_uts_plugin(
     if report["native_libs"]["status"] == "fail":
         warnings.append(report["native_libs"]["summary"])
 
-    return {
+    result = {
         "schema_version": 1,
         "tool": "aar2uts",
         "command": "generate",
@@ -731,3 +780,9 @@ def generate_uts_plugin(
         "warnings": warnings,
         "provenance": report["provenance"],
     }
+    if thread_safe_callbacks:
+        result["callback_dispatch"] = {
+            "mode": "main_dispatch_preview", "target": "uni-app Vue 3 Android", "hbuilderx_baseline": "5.07",
+            "sdk_thread_contract_verified": False, "hbuilderx_compiled": False, "device_verified": False,
+        }
+    return result

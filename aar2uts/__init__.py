@@ -1,6 +1,6 @@
 """aar2uts: Pure-Python Android AAR/JAR inspector and uni-app UTS plugin scaffold generator."""
 
-__version__ = "0.2.0-preview.2"
+__version__ = "0.3.0-preview.1"
 
 from .errors import (
     E_ARCHIVE,

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-12",
+  "scope": "Independent module UTS-to-Kotlin transpilation and Kotlin JVM type compilation",
+  "toolchain": {
+    "hbuilderx_exe_file_version": "5.05.2026033004",
+    "hbuilderx_about_plugin": "5.07.2026041006",
+    "uts_compiler_plugin": "5.07.2026031018.5705",
+    "uts_android_development_plugin": "1.4.9-2026011015",
+    "jdk": "Amazon Corretto 17.0.12",
+    "kotlin_compiler": "HBuilderX bundled K2JVMCompiler, JVM target 1.8",
+    "classpath": "HBuilderX bundled uni-app runtime JARs plus original Java classes/source fixture JAR"
+  },
+  "scenes": [
+    {
+      "id": "starter",
+      "source_revision": "b049a21baef5183426ccc28426f67406d91084a1",
+      "index_uts_sha256": "8c96656759005f4e7e0fc1dc476f10818601620b84671fda78831b037fe48e0e",
+      "interface_uts_sha256": "9811915eadcee699dc29d98afc579c1be6a88978641f3f37c5d3f351f46c9698",
+      "to_kotlin_exit": 0,
+      "kotlin_type_compile_exit": 0
+    },
+    {
+      "id": "generated_demo_callback_preview",
+      "generator_revision": "114cd190f00b57d4f5d571910f2c532e7ceecce6",
+      "fixture": "JDK-compiled source fixture JAR, not a Gradle AAR or vendor SDK",
+      "fixture_jar_sha256": "61fe6d484e42e5434eb5a22e5f70665ce457aa7f1305fb451094d6e884e7cc7e",
+      "index_uts_sha256": "cb42cff619d1c87f7d561c0bd097c3309c87dcfdf724addda677685ddb71dd67",
+      "interface_uts_sha256": "6ea8b9f0279012533cd1b09081c64ccd227b79f36ed7b2283d8311d8f7753eed",
+      "to_kotlin_exit": 0,
+      "kotlin_type_compile_exit": 0
+    }
+  ],
+  "boundaries": {
+    "full_hbuilderx_project_build_verified": false,
+    "apk_packaging_verified": false,
+    "js_uts_bridge_runtime_verified": false,
+    "android_dispatch_runtime_verified": false,
+    "device_verified": false,
+    "arm_or_16kb_verified": false,
+    "all_generated_sdk_shapes_verified": false
+  }
+}
