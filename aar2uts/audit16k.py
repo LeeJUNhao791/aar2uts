@@ -27,7 +27,10 @@ def _read_json(path: Path) -> tuple[dict[str, Any], str]:
     if path.stat().st_size > _MAX_JSON_BYTES:
         raise ValueError(f"JSON input exceeds {_MAX_JSON_BYTES} bytes: {path}")
     raw = path.read_bytes()
-    data = json.loads(raw)
+    try:
+        data = json.loads(raw)
+    except RecursionError as exc:
+        raise ValueError(f"JSON input exceeds parser nesting limit: {path}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"Expected a JSON object: {path}")
     return data, hashlib.sha256(raw).hexdigest()

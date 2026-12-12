@@ -167,6 +167,41 @@ class PluginAuditTest(unittest.TestCase):
                 report = audit_plugin_16k(self.plugin, aar_manifest=self.manifest(records))
                 self.assertEqual(report["exit_code"], 2)
 
+    def test_json_nesting_limit_is_structured_unable_at_every_json_entry(self):
+        (self.libs / "sdk.aar").write_bytes(aar())
+        module = self.root / "resolved-module"
+        module_libs = module / "utssdk/app-android/libs"
+        module_libs.mkdir(parents=True)
+        (module_libs / "sdk.aar").write_bytes(aar())
+        module_package = module / "package.json"
+        module_package.write_text('{"id":"resolved-module"}', encoding="utf-8")
+        manifest = self.manifest([{"uts_module": str(module), "path": str(module_libs / "sdk.aar")}])
+        deep = "[" * 1100 + "0" + "]" * 1100
+        for label, path, options in (
+            ("package", self.plugin / "package.json", ()),
+            ("config", self.libs.parent / "config.json", ()),
+            ("manifest", manifest, ("--aar-manifest", manifest)),
+            ("resolved-module-package", module_package, ("--aar-manifest", manifest)),
+        ):
+            with self.subTest(label=label):
+                original = path.read_bytes()
+                path.write_text(original.decode("utf-8").rstrip()[:-1] + ',"extra":' + deep + "}", encoding="utf-8")
+                try:
+                    before = {p: hashlib.sha256(p.read_bytes()).hexdigest()
+                              for p in self.root.rglob("*") if p.is_file()}
+                    proc = self.cli(*options)
+                    self.assertEqual(proc.returncode, 2, proc.stderr)
+                    self.assertEqual(proc.stderr, "")
+                    report = json.loads(proc.stdout)
+                    self.assertEqual(report["status"], "unable")
+                    self.assertTrue(any("nesting limit" in item["message"] for item in report["errors"]))
+                    self.assertTrue(any(str(path) in item["message"] for item in report["errors"]))
+                    self.assertEqual(before, {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in before})
+                finally:
+                    path.write_bytes(original)
+        self.assertEqual(self.cli().returncode, 0)
+        self.assertEqual(self.cli("--aar-manifest", manifest).returncode, 0)
+
     def test_cli_report_exits_evidence_and_readonly_input(self):
         path = self.libs / "sdk.aar"
         for align, status, expected in ((16384, "pass", 0), (4096, "fail", 1),
