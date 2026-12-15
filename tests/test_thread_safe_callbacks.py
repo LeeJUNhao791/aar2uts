@@ -41,7 +41,7 @@ class ThreadSafeCallbackTest(unittest.TestCase):
         report = generate_uts_plugin(self.aar, out, thread_safe_callbacks=True)
         source = (out / 'utssdk/app-android/index.uts').read_text(encoding='utf-8')
         self.assertIn('@UTSJS.keepAlive', source)
-        self.assertIn('const subscriptionId = ++activeSubscriptionId', source)
+        self.assertIn('const subscriptionId = ++nextSubscriptionId', source)
         self.assertIn('getDispatcher("main").async', source)
         self.assertGreater(source.index('if (subscriptionId !== activeSubscriptionId)',
                                         source.index('getDispatcher("main").async')),

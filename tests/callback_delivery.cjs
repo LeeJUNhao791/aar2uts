@@ -14,7 +14,11 @@ let scanner
 class DemoScanner {
   constructor() { scanner = this; this.listener = null }
   start(listener) {
-    if (this.throwOnStart) throw new Error('SDK start error')
+    this.duringStart?.(listener)
+    if (this.throwOnStart) {
+      this.rejected = listener
+      throw new Error('SDK start error')
+    }
     if (this.listener) return false
     this.listener = listener
     return true
@@ -41,6 +45,11 @@ const received = []
 const receiver = (...args) => { assert.equal(lane, 'main'); received.push(args) }
 assert.equal(api.register(receiver), true)
 scanner.emit('one', 'first')
+assert.equal(api.register(receiver), false, 'Duplicate registration preserves the live receiver')
+scanner.throwOnStart = true
+assert.throws(() => api.register(receiver), /SDK start error/)
+scanner.throwOnStart = false
+scanner.rejected[method]('rejected')
 scanner.emit('two', 'second')
 assert.equal(received.length, 0, 'Worker emission must not invoke receiver inline')
 assert.equal(queued.length, 2)
@@ -49,6 +58,8 @@ const argc = text.match(new RegExp(`override ${method}\\(([^)]*)\\)`))[1].split(
 assert.deepEqual(received, [['one', 'first'].slice(0, argc), ['two', 'second'].slice(0, argc)])
 scanner.emit('drop-after-stop')
 api.stop()
+scanner.rejected[method]('stale after stop')
+assert.equal(queued.length, 1, 'Rejected listener must stay stale after stop')
 drain()
 assert.equal(received.length, 2, 'Stop must invalidate already queued delivery')
 assert.equal(api.register(receiver), true)
@@ -72,6 +83,31 @@ assert.equal(api.register(() => { throw new Error('receiver error') }), true)
 scanner.emit('error')
 assert.throws(drain, /receiver error/, 'Receiver errors must stay observable')
 api.stop()
+const overlap = []
+const collect = value => overlap.push(value)
+scanner.duringStart = listener => listener[method]('accepted')
+assert.equal(api.register(collect), true)
+scanner.duringStart = listener => {
+  scanner.emit('during')
+  listener[method]('rejected')
+}
+assert.equal(api.register(collect), false)
+scanner.throwOnStart = true
+assert.throws(() => api.register(collect), /SDK start error/)
+scanner.throwOnStart = false
+scanner.emit('after')
+drain()
+assert.deepEqual(overlap, ['accepted', 'during', 'during', 'after'])
+api.stop()
+scanner.duringStart = listener => {
+  listener[method]('invalidated')
+  api.unload()
+}
+api.register(collect)
+drain()
+assert.equal(overlap.length, 4, 'An in-flight registration must not undo invalidation')
+api.stop()
+scanner.duringStart = null
 if (pagePath) {
   const hooks = {}
   const script = fs.readFileSync(pagePath, 'utf8').match(/<script setup>([\s\S]*?)<\/script>/)[1]
