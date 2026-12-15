@@ -32,6 +32,13 @@ No SDK/receiver exceptions are caught to manufacture success. This flag changes
 delivery timing to asynchronous; an SDK that requires synchronous listener
 execution needs a different, reviewed integration.
 
+For a registration method returning primitive Java `boolean`, the template
+assumes `true` accepts the new listener and `false` rejects it. A rejected or
+throwing call leaves the previous listener active unless another operation
+invalidated it. Events from a new listener can queue during registration.
+Delivery requires that listener to be active when the main queue drains.
+Check this convention against your SDK before using the template.
+
 Wire the generated `invalidateSubscriptionGuard()` into **both `onHide` and
 `onUnload`**, before native release, and review inferred stop/unregister method
 wiring. Class names alone cannot prove the native lifecycle contract. The
