@@ -372,6 +372,7 @@ def _render_listener_anon_class(
     listener_var: str = "listener",
     callback_var: str = "callback",
     thread_safe_callbacks: bool = False,
+    deferred_activation: bool = False,
 ) -> list[str]:
     simple = cb["simple_name"]
     is_single = len(cb["methods"]) == 1
@@ -384,13 +385,20 @@ def _render_listener_anon_class(
         param_parts: list[str] = []
         arg_names: list[str] = []
         used_p: set[str] = set()
+        if thread_safe_callbacks:
+            used_p.update(("subscriptionId", "activeSubscriptionId", callback_var))
+        if deferred_activation:
+            used_p.add("registering")
         for idx, p in enumerate(m["params"]):
             pname = _unique_name(_to_camel(p["name"] or f"arg{idx}"), used_p)
             param_parts.append(f"{pname}: {p['uts_type']}")
             arg_names.append(pname)
         ret_type = m["return_uts_type"]
         lines.append(f"{indent}  override {m['name']}({', '.join(param_parts)}): {ret_type} {{")
-        lines.append(f"{indent}    if (subscriptionId !== activeSubscriptionId) {{")
+        guard = "subscriptionId !== activeSubscriptionId"
+        if deferred_activation:
+            guard = "!registering && " + guard
+        lines.append(f"{indent}    if ({guard}) {{")
         lines.append(f"{indent}      // Ignore stale callback emitted after stop()/onHide/re-subscription.")
         lines.append(f"{indent}      return" + (" null as any" if ret_type != "void" else ""))
         lines.append(f"{indent}    }}")
@@ -451,7 +459,22 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
         lines.append(f"import {{ {', '.join(interface_imports)} }} from '../interface.uts'")
     lines.append("")
 
-    if plan["has_callbacks"]:
+    deferred = thread_safe_callbacks and any(
+        b["registered_callbacks"] and b["method"]["return_descriptor"] == "Z"
+        for b in plan["method_bindings"]
+    )
+    activate = ["  const subscriptionId = ++activeSubscriptionId"]
+    invalidate = "  activeSubscriptionId += 1"
+    if deferred:
+        lines.extend([
+            "// Reserve unique IDs without displacing the active listener on a rejected registration.",
+            "let nextSubscriptionId: number = 0",
+            "let activeSubscriptionId: number = 0",
+            "",
+        ])
+        activate = ["  const subscriptionId = ++nextSubscriptionId", "  activeSubscriptionId = subscriptionId"]
+        invalidate = "  activeSubscriptionId = ++nextSubscriptionId"
+    elif plan["has_callbacks"]:
         lines.extend([
             "// Subscription-ID staleness guard:",
             "// Increment activeSubscriptionId on every registration and stop/unsubscribe call so",
@@ -483,7 +506,14 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
             param_parts: list[str] = []
             call_args: list[str] = []
             used_p: set[str] = set()
-            used_listeners: set[str] = set()
+            defer_activation = deferred and m["return_descriptor"] == "Z"
+            if thread_safe_callbacks:
+                used_p.update(("subscriptionId", "activeSubscriptionId"))
+            if deferred:
+                used_p.add("nextSubscriptionId")
+            if defer_activation:
+                used_p.update(("previousSubscriptionId", "registering", "accepted"))
+            used_listeners: set[str] = used_p if thread_safe_callbacks else set()
             listener_specs: list[tuple[dict[str, Any], str, str]] = []
             for idx, p in enumerate(m["params"]):
                 if p["java_type"] in cb_map:
@@ -503,7 +533,14 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
             lines.append(
                 f"export function {binding['fn_name']}({', '.join(param_parts)}): {ret_ts} {{"
             )
-            lines.append("  const subscriptionId = ++activeSubscriptionId")
+            if defer_activation:
+                lines.extend([
+                    "  const previousSubscriptionId = activeSubscriptionId",
+                    "  const subscriptionId = ++nextSubscriptionId",
+                    "  let registering = true",
+                ])
+            else:
+                lines.extend(activate)
             for cb_obj, listener_var, cb_pname in listener_specs:
                 lines.extend(
                     _render_listener_anon_class(
@@ -512,6 +549,7 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
                         listener_var=listener_var,
                         callback_var=cb_pname,
                         thread_safe_callbacks=thread_safe_callbacks,
+                        deferred_activation=defer_activation,
                     )
                 )
             target = (
@@ -524,7 +562,17 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
                 )
             )
             call = f"{target}.{m['name']}({', '.join(call_args)})"
-            if ret_ts == "void":
+            if defer_activation:
+                lines.extend([
+                    "  try {",
+                    f"    const accepted = {call}",
+                    "    if (accepted && activeSubscriptionId === previousSubscriptionId) activeSubscriptionId = subscriptionId",
+                    "    return accepted",
+                    "  } finally {",
+                    "    registering = false",
+                    "  }",
+                ])
+            elif ret_ts == "void":
                 lines.append(f"  {call}")
             else:
                 lines.append(f"  return {call}")
@@ -535,6 +583,10 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
         param_parts = []
         call_args = []
         used_p = set()
+        if thread_safe_callbacks and binding["is_stop_like"]:
+            used_p.add("activeSubscriptionId")
+            if deferred:
+                used_p.add("nextSubscriptionId")
         for idx, p in enumerate(m["params"]):
             pname = _unique_name(_to_camel(p["name"] or f"arg{idx}"), used_p)
             param_parts.append(f"{pname}: {_public_uts_type(p['descriptor'])}")
@@ -546,7 +598,7 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
         )
         if binding["is_stop_like"] and plan["has_callbacks"]:
             lines.append("  // Advance subscriptionId first so any in-flight native callbacks become stale.")
-            lines.append("  activeSubscriptionId += 1")
+            lines.append(invalidate)
         target = (
             binding["class_simple_name"]
             if m["is_static"]
@@ -571,7 +623,7 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
             "// Wire `listener` into your SDK registration call and keep @UTSJS.keepAlive + subscriptionId guard.",
             "@UTSJS.keepAlive",
             f"export function {cb['skeleton_fn_name']}(callback: {cb['cb_type_name']}): boolean {{",
-            "  const subscriptionId = ++activeSubscriptionId",
+            *activate,
             *_render_listener_anon_class(cb, indent="  ", thread_safe_callbacks=thread_safe_callbacks),
             f"  // TODO: Register `listener` with your SDK and return registration status.",
             "  return listener != null",
@@ -582,7 +634,7 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
     if plan["reset_fn_name"]:
         lines.extend([
             f"export const {plan['reset_fn_name']}: {plan['reset_type_name']} = (): void => {{",
-            "  activeSubscriptionId += 1",
+            invalidate,
             "}",
             "",
         ])
