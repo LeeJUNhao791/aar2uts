@@ -53,6 +53,31 @@ class ThreadSafeCallbackTest(unittest.TestCase):
         self.assertEqual(package['engines']['HBuilderX'], '^5.07')
         self.assertIn('onHide', (out / 'README-generated.md').read_text(encoding='utf-8'))
 
+    def test_sdk_parameter_names_cannot_shadow_dispatch_state(self):
+        registration = ['accepted', 'registering', 'previousSubscriptionId', 'nextSubscriptionId',
+                        'activeSubscriptionId', 'subscriptionId', 'listener']
+        event = ['registering', 'activeSubscriptionId', 'subscriptionId', 'callback']
+        callback = build_class_bytes('synthetic/DemoListener',
+            access_flags=ACC_PUBLIC | ACC_ABSTRACT | ACC_INTERFACE, methods=[{
+                'name': 'onEvent', 'descriptor': '(' + 'Ljava/lang/String;' * len(event) + ')V',
+                'param_names': event, 'flags': ACC_PUBLIC | ACC_ABSTRACT}])
+        sdk = build_class_bytes('synthetic/DemoScanner', methods=[
+            {'name': 'start', 'descriptor': '(' + 'Z' * len(registration) + 'Lsynthetic/DemoListener;)Z',
+             'param_names': registration + ['receiver'], 'flags': ACC_PUBLIC},
+            {'name': 'stop', 'descriptor': '(ZZ)V', 'param_names': ['nextSubscriptionId', 'activeSubscriptionId'],
+             'flags': ACC_PUBLIC}])
+        self.aar.write_bytes(build_aar_bytes(manifest_bytes=b'<manifest/>', classes={
+            'synthetic/DemoListener.class': callback, 'synthetic/DemoScanner.class': sdk}))
+        for enabled in (False, True):
+            out = self.root / str(enabled)
+            generate_uts_plugin(self.aar, out, thread_safe_callbacks=enabled)
+            source = (out / 'utssdk/app-android/index.uts').read_text(encoding='utf-8')
+            suffix = '2' if enabled else ''
+            args = [name + suffix for name in registration[:-1]] + ['listener', 'listener' + suffix]
+            self.assertIn('.start(' + ', '.join(args) + ')', source)
+            self.assertIn('callback(' + ', '.join(name + suffix for name in event) + ')', source)
+            self.assertIn(f'.stop(nextSubscriptionId{suffix}, activeSubscriptionId{suffix})', source)
+
     def test_nonvoid_and_unknown_callback_shapes_refused_before_output(self):
         for i, (descriptor, interface) in enumerate((('()Z', True),
                 ('([Ljava/lang/String;)V', True), ('(Lsynthetic/Result;)V', True),

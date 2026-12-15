@@ -385,6 +385,10 @@ def _render_listener_anon_class(
         param_parts: list[str] = []
         arg_names: list[str] = []
         used_p: set[str] = set()
+        if thread_safe_callbacks:
+            used_p.update(("subscriptionId", "activeSubscriptionId", callback_var))
+        if deferred_activation:
+            used_p.add("registering")
         for idx, p in enumerate(m["params"]):
             pname = _unique_name(_to_camel(p["name"] or f"arg{idx}"), used_p)
             param_parts.append(f"{pname}: {p['uts_type']}")
@@ -502,7 +506,14 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
             param_parts: list[str] = []
             call_args: list[str] = []
             used_p: set[str] = set()
-            used_listeners: set[str] = set()
+            defer_activation = deferred and m["return_descriptor"] == "Z"
+            if thread_safe_callbacks:
+                used_p.update(("subscriptionId", "activeSubscriptionId"))
+            if deferred:
+                used_p.add("nextSubscriptionId")
+            if defer_activation:
+                used_p.update(("previousSubscriptionId", "registering", "accepted"))
+            used_listeners: set[str] = used_p if thread_safe_callbacks else set()
             listener_specs: list[tuple[dict[str, Any], str, str]] = []
             for idx, p in enumerate(m["params"]):
                 if p["java_type"] in cb_map:
@@ -522,7 +533,6 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
             lines.append(
                 f"export function {binding['fn_name']}({', '.join(param_parts)}): {ret_ts} {{"
             )
-            defer_activation = deferred and m["return_descriptor"] == "Z"
             if defer_activation:
                 lines.extend([
                     "  const previousSubscriptionId = activeSubscriptionId",
@@ -573,6 +583,10 @@ def _render_index_uts(report: dict[str, Any], plan: dict[str, Any], *, thread_sa
         param_parts = []
         call_args = []
         used_p = set()
+        if thread_safe_callbacks and binding["is_stop_like"]:
+            used_p.add("activeSubscriptionId")
+            if deferred:
+                used_p.add("nextSubscriptionId")
         for idx, p in enumerate(m["params"]):
             pname = _unique_name(_to_camel(p["name"] or f"arg{idx}"), used_p)
             param_parts.append(f"{pname}: {_public_uts_type(p['descriptor'])}")
