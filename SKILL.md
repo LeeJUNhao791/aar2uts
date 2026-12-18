@@ -1,12 +1,12 @@
 ---
 name: aar2uts
-description: Inspect an Android .aar or .jar archive, scaffold a uni-app UTS Android plugin with @UTSJS.keepAlive and subscription-ID staleness guards, or run a 4-dimensional SDK upgrade audit (16 KB ELF64, JNI symbols, JVM API, Manifest) emitting a read-only UTS patch preview and droid-chaos Scenario v1 draft.
+description: Inspect an Android .aar or .jar archive, scaffold a uni-app UTS Android plugin with @UTSJS.keepAlive and subscription-ID staleness guards, run a 4-dimensional SDK upgrade audit (16 KB ELF64, JNI symbols, JVM API, Manifest), or run the HarmonyOS NEXT NAPI & UTS parity gate (HM1xx-HM3xx).
 license: MIT
 ---
 
 # aar2uts
 
-Use this tool when auditing an Android `.aar`/`.jar` SDK before integrating it into a uni-app UTS Android plugin, generating an initial `uni_modules` UTS scaffold, or auditing an SDK version upgrade (`old_archive -> new_archive`).
+Use this tool when auditing an Android `.aar`/`.jar` SDK before integrating it into a uni-app UTS Android plugin, generating an initial `uni_modules` UTS scaffold, auditing an SDK version upgrade (`old_archive -> new_archive`), or gating HarmonyOS NEXT ArkTS/UTS + Node-API migration parity (`harmony-audit`).
 
 ## CLI Usage
 
@@ -16,13 +16,22 @@ Run from the repository root with Python 3.11+ (standard library only):
 python -m aar2uts inspect path/to/sdk.aar
 python -m aar2uts generate path/to/sdk.aar --out path/to/new-uts-plugin --plugin-id vendor-sdk
 python -m aar2uts upgrade path/to/old-sdk.aar path/to/new-sdk.aar --out path/to/upgrade-report [--plugin-dir path/to/existing-uts-plugin] [--allow-permission-additions]
+python -m aar2uts audit-16k path/to/existing-uts-plugin --json
+python -m aar2uts harmony-audit path/to/sdk.aar [--plugin-dir path/to/existing-uts-plugin] [--native-src path/to/jni-cpp] [--out path/to/new-harmony-out] [--format text|json] [--fail-on high|medium|low]
 ```
 
 ### Exit Codes
 
-- `0`: `inspect` passed (or found 0 64-bit `.so` files, reported as `no_64bit_native_libs`), `generate` created the new scaffold, or `upgrade` found no breaking changes, 16 KB regressions, or disallowed manifest additions.
-- `1`: `inspect` found one or more 64-bit native `.so` libraries under `jni/<abi>/` failing `PT_LOAD` `p_align >= 16384` (or invalid ELF data), or `upgrade` detected breaking JVM/JNI changes, 16 KB alignment failure/regression, or disallowed manifest permission/exported-component/minSdk changes.
-- `2`: Invalid CLI arguments, missing/corrupt archive, unsafe ZIP entry path, missing `--plugin-dir` / `utssdk/interface.uts`, or `--out` already exists (`E_OUTPUT_EXISTS`).
+- `0`: `inspect` passed (or found 0 64-bit `.so` files, reported as `no_64bit_native_libs`), `generate` created the new scaffold, `upgrade` found no breaking changes, `audit-16k` passed, or `harmony-audit` found zero blocking `HM1xx`/`HM2xx` findings at or above `--fail-on`.
+- `1`: `inspect` found one or more 64-bit native `.so` libraries failing `PT_LOAD` `p_align >= 16384` (or invalid ELF data), `upgrade` detected breaking JVM/JNI/16 KB/manifest changes, `audit-16k` detected a failing ELF64 library, or `harmony-audit` detected blocking `HM1xx`/`HM2xx` findings.
+- `2`: Invalid CLI arguments, missing/corrupt archive, invalid ELF, unsafe ZIP entry path, missing `--plugin-dir` or `--native-src`, or `--out` already exists (`E_OUTPUT_EXISTS`).
+
+### `harmony-audit` Output Bundle (`--out <new_dir>`)
+
+- `report.json` / `report.md` / zero-script CSP `report.html` (`script-src 'none'`): Auto-redacted (`<USER_HOME>`, `<REDACTED_SECRET>`) audit report with `HM101`–`HM103` ArkTS findings, `HM201`–`HM203` JNI→NAPI findings, and deterministic 1-to-1 JNI → Node-API symbol mapping.
+- `harmony-scaffold/utssdk/app-harmony/index.uts` (`HM301`): Typed ArkTS/UTS parity draft with `common.UIAbilityContext`, `activeSubscriptionId` staleness guard, and `dispose()` teardown.
+- `harmony-scaffold/utssdk/app-harmony/napi_bridge_stub.cpp` (`HM302`, emitted when JNI symbols or `--native-src` exist): Node-API C++ stub skeleton showing `napi_module_register`, `napi_define_properties`, and `napi_create_threadsafe_function` / `napi_release_threadsafe_function`.
+- `harmony-scaffold/README-harmony-migration.md` (`HM303`): Honest boundary checklist for DevEco Studio + HBuilderX + physical HarmonyOS NEXT device validation.
 
 ### `upgrade` Output Bundle (`--out <new_dir>`)
 
@@ -32,14 +41,15 @@ python -m aar2uts upgrade path/to/old-sdk.aar path/to/new-sdk.aar --out path/to/
 
 ## Optional Read-Only MCP Tools
 
-If `mcp==2.3.0` (`requirements-mcp.txt`) is installed, `server.py` exposes two strictly read-only local stdio tools (`read_only_hint=True`, `open_world_hint=False`):
+If `mcp==2.3.0` (`requirements-mcp.txt`) is installed, `server.py` exposes three strictly read-only local stdio tools (`read_only_hint=True`, `open_world_hint=False`):
 
 - `aar2uts_inspect(archive_path)`: wraps `python -B -m aar2uts inspect` and returns `{exit_code, report}`.
 - `aar2uts_upgrade_audit(old_archive, new_archive, allow_permission_additions=False)`: runs the 4-dimensional upgrade audit in memory (writes zero files) and returns `{exit_code, report}`.
+- `aar2uts_harmony_audit(archive_path, plugin_dir=None, native_src=None, fail_on="high")`: runs `harmony-audit --format json` in memory (writes zero files, auto-redacted) and returns `{exit_code, report}`.
 
 ## Verification & Scope Boundaries
 
-- Inspection and upgrade audits are purely static (`AndroidManifest.xml`, JVM `.class` bytecode, ELF headers / `.dynsym` / `.dynstr`).
-- `no_64bit_native_libs` means `elf64_count == 0`, not "16 KB verified".
-- Generated UTS scaffolds and `uts-migration.patch` previews are review-only starting templates (`@UTSJS.keepAlive` + `activeSubscriptionId` guard); verify dependencies, permissions, Gradle merge, and real-device callbacks in an HBuilderX custom Android debug base.
+- Inspection, upgrade audits, and HarmonyOS parity audits are purely static (`AndroidManifest.xml`, JVM `.class` bytecode, ELF headers / `.dynsym` / `.dynstr`, read-only `.uts`/`.ts`/C++ source scans).
+- `no_64bit_native_libs` / `no_native_jni_surface` means `elf64_count == 0`, not "16 KB or HarmonyOS runtime verified".
+- Generated Android UTS scaffolds, `uts-migration.patch` previews, and `harmony-scaffold/` drafts are review-only starting templates; verify compilation and real-device behavior in HBuilderX, DevEco Studio, and physical Android / HarmonyOS NEXT devices.
 - `chaos-regression.json` uses placeholder target app identifiers (`<REPLACE_WITH_APP_PACKAGE>`, `<REPLACE_WITH_LAUNCHER_ACTIVITY>`) and must be populated with real target app values before running `droid-chaos`.

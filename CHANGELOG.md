@@ -2,6 +2,18 @@
 
 Dates are recorded in UTC.
 
+## v0.4.0-preview.1 - 2026-12-18
+
+- Add `aar2uts harmony-audit <aar_or_jar> [--plugin-dir <existing_uts_plugin>] [--native-src <cpp_dir>] [--out <new_dir>] [--format text|json] [--fail-on high|medium|low]` (`aar2uts/harmony_audit.py`) — a 100% offline, Python 3.11+ standard-library **HarmonyOS NEXT NAPI & UTS Parity Gate** with strict 3-state exit contract (`0` pass, `1` fail, `2` unable):
+  - **`HM1xx` (UTS × ArkTS Strict Type & Concurrency Audit)**: read-only scan of `utssdk/**/*.uts` and `*.ts` detecting untyped/anonymous object literals across UTS boundaries (`HM101`), ArkTS-banned dynamic patterns (`any`/`unknown`, untyped params, `eval`, `new Function`, `Object.assign`, `delete`, `for..in`, dynamic bracket property writes — `HM102`), and Android-only lifecycle/context assumptions (`UTSAndroid`, `android.content.Context`, `Activity`, `Looper.getMainLooper`) or callbacks missing `UIAbilityContext` / `activeSubscriptionId` / `dispose()` / `@Sendable` parity (`HM103`).
+  - **`HM2xx` (Android `.so` ELF & C/C++ JNI → HarmonyOS Node-API Audit)**: reuses `aar2uts/elf_check.py` `.dynsym`/`.dynstr` symbol parsing plus comment/string-aware C/C++ scanning to flag exported `JNI_OnLoad`/`Java_*` surfaces with a deterministic 1-to-1 JNI → Node-API binding map (`HM201`), async JNI threading/GlobalRef primitives or unreleased `napi_create_threadsafe_function` requiring `napi_create_threadsafe_function` + `napi_call_threadsafe_function` + `napi_release_threadsafe_function` teardown (`HM202`), and dynamic JVM reflection (`FindClass`, `GetMethodID`, `Call*Method`) requiring NAPI property extraction (`HM203`). Pure-Java AARs (`elf64_count == 0`) report `no_native_jni_surface` honestly without false alarms.
+  - **`HM3xx` (Create-Only HarmonyOS Parity Scaffold & Reports)**: under a brand-new `--out <new_dir>` (strictly refusing existing paths with exit `2` / `E_OUTPUT_EXISTS`), emits `report.json`, `report.md`, zero-script CSP-hardened `report.html` (`script-src 'none'`), typed `harmony-scaffold/utssdk/app-harmony/index.uts` (`UIAbilityContext` + `activeSubscriptionId` + `dispose()`), `harmony-scaffold/utssdk/app-harmony/napi_bridge_stub.cpp` (when JNI symbols or native sources exist), and `harmony-scaffold/README-harmony-migration.md`.
+- Enforce automatic redaction of host user home paths (`<USER_HOME>`) and secret token prefixes (`<REDACTED_SECRET>`) across `harmony-audit` stdout, stderr, JSON/Markdown/HTML reports, and generated scaffold files.
+- Add strictly read-only MCP tool `aar2uts_harmony_audit(archive_path, plugin_dir=None, native_src=None, fail_on="high")` to `server.py` (writes zero files) while preserving 100% backward compatibility for `inspect`, `generate`, `upgrade`, `audit-16k`, `aar2uts_inspect`, and `aar2uts_upgrade_audit`.
+- Add deterministic JSON nesting-depth guard (`_MAX_JSON_DEPTH = 256`) in `aar2uts/audit16k.py` for consistent behavior across Python 3.11 and 3.12+.
+- Add offline synthetic demo (`examples/run_harmony_demo.py`), terminal demo GIF/SVG/transcript (`docs/assets/harmony-audit-demo.*`), `docs/harmony-audit.md`, and comprehensive tests (`tests/test_harmony_audit.py`, updated `tests/test_mcp_contract.py`).
+- **Honest scope boundary**: Static audit and scaffold draft generation only; requires DevEco Studio + HBuilderX compilation and physical HarmonyOS NEXT device validation.
+
 ## v0.3.0-preview.2 - 2026-12-15
 
 - Keep the active listener when a second primitive boolean registration returns false or throws under `generate --thread-safe-callbacks`. Regenerate the plugin to pick up this fix.

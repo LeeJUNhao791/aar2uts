@@ -1,0 +1,71 @@
+# aar2uts v0.4.0-preview.1 — Offline HarmonyOS NEXT NAPI & UTS Parity Gate Demo Transcript
+# Generated from purely synthetic in-memory fixtures (offline stdlib CLI, zero real host paths).
+
+$ python -m aar2uts harmony-audit vendor-scanner-legacy.aar \
+    --plugin-dir legacy-uts-plugin --native-src legacy-jni-src --out harmony-audit-out
+aar2uts 0.4.0-preview.1 | HarmonyOS NEXT NAPI & UTS Parity Gate
+Verdict: FAIL (status=fail, exit_code=1, fail_on=high)
+Archive: vendor-scanner-legacy.aar (aar, 1775 bytes, sha256=e8140a0cebb0d7bb...)
+Native:  status=jni_migration_required, so=1 (elf64=1, elf32=0), jni_symbols=3, cpp_files=1
+UTS:     provided=True, files=2, app-harmony=False, UIAbilityContext=False
+Summary: total=11, blocking=9 (high=9, medium=2, low=0)
+
+Findings:
+  [HM101][HIGH][BLOCKING] utssdk/app-android/index.uts:5 (startLegacyScan): Function 'startLegacyScan' returns an untyped object literal across the UTS plugin boundary without an explicit interface/type return annotation.
+  [HM101][HIGH][BLOCKING] utssdk/interface.uts:1 (initScanner): Exported UTS function 'initScanner' uses an inline anonymous object parameter type, which fails ArkTS strict structural typing (arkts-no-obj-literals-as-types).
+  [HM102][HIGH][BLOCKING] utssdk/app-android/index.uts:1 (: any): Dynamic type annotation/cast `: any` is forbidden by ArkTS AOT (arkts-no-any-unknown).
+  [HM102][HIGH][BLOCKING] utssdk/app-android/index.uts:3 (Object.assign): `Object.assign(...)` dynamic object mutation is disallowed in ArkTS strict mode.
+  [HM102][HIGH][BLOCKING] utssdk/app-android/index.uts:4 (cfg[...]=): Dynamic bracket property mutation on `cfg[...] = ...` violates ArkTS static object layout (arkts-no-props-by-index).
+  [HM103][HIGH][BLOCKING] utssdk/app-android/index.uts:7 (@UTSJS.keepAlive): Callback registration `@UTSJS.keepAlive` lacks both an `activeSubscriptionId` staleness token and explicit cleanup/dispose teardown for HarmonyOS concurrency parity.
+  [HM201][HIGH][BLOCKING] jni/arm64-v8a/libscanner_jni.so (JNI_OnLoad, Java_com_example_scanner_NativeScanner_startScan, Java_com_example_scanner_NativeScanner_stopScan): Android ELF library `jni/arm64-v8a/libscanner_jni.so` exports 3 JNI symbol(s) (JNI_OnLoad, Java_com_example_scanner_NativeScanner_startScan, Java_com_example_scanner_NativeScanner_stopScan) requiring explicit HarmonyOS Node-API static binding.
+  [HM201][HIGH][BLOCKING] scanner_jni.cpp:4 (JNI_OnLoad, Java_com_example_scanner_NativeScanner_startScan): C/C++ source `scanner_jni.cpp` declares JNI export surface (`JNI_OnLoad, Java_com_example_scanner_NativeScanner_startScan`) incompatible with HarmonyOS NEXT Node-API.
+  [HM202][HIGH][BLOCKING] scanner_jni.cpp:2 (AttachCurrentThread, DetachCurrentThread, JavaVM, NewGlobalRef): Async JNI threading / GlobalRef primitives (AttachCurrentThread, DetachCurrentThread, JavaVM, NewGlobalRef) in `scanner_jni.cpp` cannot be used on HarmonyOS and risk UAF crashes if naively bridged.
+  [HM103][MEDIUM][ADVISORY] utssdk/app-android/index.uts:2 (UTSAndroid): Android-only lifecycle/context dependency `UTSAndroid` found without a HarmonyOS `UIAbilityContext` counterpart or `#ifdef APP-HARMONY` platform guard.
+  [HM203][MEDIUM][ADVISORY] scanner_jni.cpp:12 (CallVoidMethod, FindClass, GetMethodID): Dynamic JVM reflection (CallVoidMethod, FindClass, GetMethodID) in `scanner_jni.cpp` has no JVM classloader equivalent in HarmonyOS Node-API.
+
+1-to-1 JNI -> HarmonyOS Node-API Mapping:
+  JNI_OnLoad  -->  Init (napi_module_register, js='<module_init>', src=jni/arm64-v8a/libscanner_jni.so, scanner_jni.cpp)
+  Java_com_example_scanner_NativeScanner_startScan  -->  Napi_NativeScanner_startScan (napi_define_properties, js='startScan', src=jni/arm64-v8a/libscanner_jni.so, scanner_jni.cpp)
+  Java_com_example_scanner_NativeScanner_stopScan  -->  Napi_NativeScanner_stopScan (napi_define_properties, js='stopScan', src=jni/arm64-v8a/libscanner_jni.so)
+
+Scaffold & Reports Emitted (6 files):
+  - report.json
+  - report.md
+  - report.html
+  - harmony-scaffold/utssdk/app-harmony/index.uts
+  - harmony-scaffold/utssdk/app-harmony/napi_bridge_stub.cpp
+  - harmony-scaffold/README-harmony-migration.md
+
+Boundary: Static audit & scaffold draft only (offline stdlib); verify in DevEco Studio, HBuilderX, and on a physical HarmonyOS NEXT device.
+[exit_code=1]
+
+==============================================================================
+
+$ python -m aar2uts harmony-audit vendor-scanner-harmony-ready.aar \
+    --plugin-dir hardened-uts-plugin --native-src hardened-napi-src
+aar2uts 0.4.0-preview.1 | HarmonyOS NEXT NAPI & UTS Parity Gate
+Verdict: PASS (status=pass, exit_code=0, fail_on=high)
+Archive: vendor-scanner-harmony-ready.aar (aar, 1061 bytes, sha256=5398f5bf1274b215...)
+Native:  status=napi_ready, so=0 (elf64=0, elf32=0), jni_symbols=0, cpp_files=1
+UTS:     provided=True, files=2, app-harmony=True, UIAbilityContext=True
+Summary: total=0, blocking=0 (high=0, medium=0, low=0)
+
+Findings: none (0 HM1xx/HM2xx parity blockers detected).
+
+Boundary: Static audit & scaffold draft only (offline stdlib); verify in DevEco Studio, HBuilderX, and on a physical HarmonyOS NEXT device.
+[exit_code=0]
+
+==============================================================================
+
+$ python -m aar2uts harmony-audit vendor-scanner-legacy.aar --out harmony-audit-out
+{
+  "schema_version": 1,
+  "tool": "aar2uts",
+  "status": "error",
+  "error": {
+    "code": "E_OUTPUT_EXISTS",
+    "message": "Refusing to overwrite existing output path: <DEMO_TMP>/harmony-audit-out",
+    "path": "<DEMO_TMP>/harmony-audit-out"
+  }
+}
+[exit_code=2]

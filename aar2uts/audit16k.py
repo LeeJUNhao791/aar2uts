@@ -21,12 +21,38 @@ _COORDINATE = re.compile(r"[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+")
 _ANDROID_ABIS = {"arm64-v8a", "x86_64", "armeabi-v7a", "x86"}
 _MAX_AARS = 256
 _MAX_JSON_BYTES = 1024 * 1024
+_MAX_JSON_DEPTH = 256
+
+
+def _check_json_nesting(raw: bytes, path: Path) -> None:
+    depth = 0
+    in_string = False
+    escaped = False
+    for byte in raw:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif byte == 0x5C:  # backslash
+                escaped = True
+            elif byte == 0x22:  # double quote
+                in_string = False
+            continue
+        if byte == 0x22:
+            in_string = True
+        elif byte in (0x5B, 0x7B):  # [ or {
+            depth += 1
+            if depth > _MAX_JSON_DEPTH:
+                raise ValueError(f"JSON input exceeds parser nesting limit: {path}")
+        elif byte in (0x5D, 0x7D):  # ] or }
+            if depth > 0:
+                depth -= 1
 
 
 def _read_json(path: Path) -> tuple[dict[str, Any], str]:
     if path.stat().st_size > _MAX_JSON_BYTES:
         raise ValueError(f"JSON input exceeds {_MAX_JSON_BYTES} bytes: {path}")
     raw = path.read_bytes()
+    _check_json_nesting(raw, path)
     try:
         data = json.loads(raw)
     except RecursionError as exc:

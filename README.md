@@ -6,9 +6,19 @@
 [![Release](https://img.shields.io/github/v/release/LeeJUNhao791/aar2uts?include_prereleases)](https://github.com/LeeJUNhao791/aar2uts/releases)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, and run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`) producing compatibility reports, a read-only UTS bridge patch preview, and a `droid-chaos` Scenario v1 draft — using only Python 3.11+ standard library modules.
+Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`), and gate **HarmonyOS NEXT NAPI & UTS parity (`aar2uts harmony-audit`)** — using only Python 3.11+ standard library modules.
 
-Current source preview: **v0.3.0-preview.2**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the source version.
+Current source preview: **v0.4.0-preview.1**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the source version.
+
+### HarmonyOS NEXT NAPI & UTS Parity Gate (`v0.4.0-preview.1`)
+
+![aar2uts harmony-audit 15-second offline terminal demo showing HM1xx/HM2xx findings, 1-to-1 JNI to NAPI mapping, HM3xx scaffold, PASS exit 0, and create-only exit 2](docs/assets/harmony-audit-demo.gif)
+
+![aar2uts harmony-audit pipeline: HM1xx ArkTS strict typing, HM2xx JNI to Node-API audit, and HM3xx create-only scaffold](docs/assets/harmony-audit-demo.svg)
+
+> **Static audit & scaffold draft only**: `harmony-audit` runs 100% offline with Python 3.11+ stdlib only, auto-redacts host user paths (`<USER_HOME>`) and secrets (`<REDACTED_SECRET>`), never mutates `--plugin-dir` or `--native-src`, and refuses to overwrite `--out`. Emitted `harmony-scaffold/` files must still be compiled in **DevEco Studio + HBuilderX** and validated on a **physical HarmonyOS NEXT device**. Demo output is captured verbatim from synthetic offline fixtures ([transcript](docs/assets/harmony-audit-transcript.txt), [demo script](examples/run_harmony_demo.py)).
+
+### Android AAR Inspection, UTS Scaffold & 4-D Upgrade Audit
 
 ![aar2uts 15-second terminal demo showing inspect, generate, and 4-D upgrade audit](docs/assets/aar2uts-demo.gif)
 
@@ -34,19 +44,38 @@ python -m aar2uts upgrade path/to/sdk-v1.aar path/to/sdk-v2.aar --out path/to/up
 # 4. Check the absolute current ELF64 state of local/explicitly resolved plugin AARs
 python -m aar2uts audit-16k path/to/existing-uts-plugin --json
 
-# Run the full synthetic unit test suite
+# 5. Gate HarmonyOS NEXT ArkTS/UTS + JNI->Node-API parity (strict exit 0/1/2)
+python -m aar2uts harmony-audit path/to/vendor-sdk.aar \
+  --plugin-dir path/to/existing-uts-plugin --native-src path/to/jni-cpp \
+  --out path/to/harmony-audit-out --format text --fail-on high
+
+# 6. Run the self-contained offline HarmonyOS demo & full unit test suite
+python -B examples/run_harmony_demo.py
 python -B -m unittest discover -s tests -v
 ```
 
 The pure-Python `.class` parser runs first. If it cannot parse a class, `inspect` / `generate` automatically tries JDK `javap` when available on `PATH`; otherwise it records a skipped-class warning. Optional `--javap` additionally requests javap inspection of successfully parsed classes. Review warnings and `parser_engine` fields; inspection coverage can differ between environments.
 
-## What `aar2uts` checks
+## HarmonyOS NEXT NAPI & UTS Parity Gate (`harmony-audit`)
 
-[`audit-16k`](docs/audit-16k.md) adds an absolute current-state plugin AAR check,
-with archive/native hashes and optional Toolkit resolved dependency evidence.
-Its exits are 0 (specified scope passed), 1 (known failure) and 2 (incomplete,
-unsupported or no applicable ELF64 input). It does not change the relative
-`upgrade` exits below or verify final APK packaging/runtime.
+See [`docs/harmony-audit.md`](docs/harmony-audit.md) for the complete rule reference.
+
+- **`HM1xx` — UTS × ArkTS Strict Type & Concurrency Audit** (when `--plugin-dir` is given, read-only scan of `utssdk/**/*.uts` / `*.ts`):
+  - `HM101` (`high`): Untyped or anonymous object literals returned or passed across UTS plugin boundaries without explicit `interface`/`type` annotations.
+  - `HM102` (`high`): Dynamic JS/TS patterns banned by ArkTS AOT (`any`/`unknown`, untyped exported parameters, `eval(`, `new Function(`, `Object.assign(`, `delete`, `for..in`, dynamic bracket property writes).
+  - `HM103` (`medium`/`high`): Android-only lifecycle/context coupling (`UTSAndroid`, `android.content.Context`, `Activity`, `Looper.getMainLooper`) without HarmonyOS `UIAbilityContext` parity, plus callback registration missing `activeSubscriptionId` staleness guard, `dispose()` teardown, or `@Sendable` notes.
+- **`HM2xx` — Android `.so` ELF & C/C++ JNI → HarmonyOS Node-API (`napi_*`) Audit**:
+  - `HM201` (`high`): Exported `JNI_OnLoad` / `Java_*` symbols in `.so` `.dynsym` (reusing `elf_check.py`) or C/C++ `JNIEXPORT` requiring `napi_module_register` + `napi_define_properties` — emits a deterministic **1-to-1 JNI → Node-API symbol mapping table**.
+  - `HM202` (`high`): Async JNI threading (`AttachCurrentThread`, `DetachCurrentThread`, `JavaVM`, `NewGlobalRef`) or unreleased `napi_create_threadsafe_function` requiring **`napi_create_threadsafe_function`** + **`napi_call_threadsafe_function`** + explicit **`napi_release_threadsafe_function`** teardown.
+  - `HM203` (`medium`): Dynamic JVM reflection (`FindClass`, `GetMethodID`, `GetFieldID`, `CallVoidMethod`, `CallObjectMethod`) requiring explicit NAPI extraction (`napi_get_named_property`, `napi_get_value_string_utf8`, `napi_create_object`).
+  - Pure-Java AARs (`elf64_count == 0`, 0 `.so` entries) report `no_native_jni_surface` honestly without false alarms.
+- **`HM3xx` — Create-Only HarmonyOS Scaffold & Reports** (`--out <new_dir>`, refuses overwrite with exit `2` / `E_OUTPUT_EXISTS`):
+  - Emits `report.json`, `report.md`, zero-script CSP-hardened `report.html` (`script-src 'none'`), `harmony-scaffold/utssdk/app-harmony/index.uts` (`UIAbilityContext` + `activeSubscriptionId` + `dispose()`), `harmony-scaffold/utssdk/app-harmony/napi_bridge_stub.cpp` (when JNI symbols or `--native-src` exist), and `harmony-scaffold/README-harmony-migration.md`.
+- **Mandatory redaction**: Host user paths (`C:\Users\*`, `D:/Users/*`, `/Users/*`, `/home/*`) -> `<USER_HOME>` and secret tokens (`sk-`, `ghp_`, `github_pat_`, `AKIA`, `AIza`, `xoxb-`) -> `<REDACTED_SECRET>` across stdout, stderr, reports, and scaffolds.
+
+## What `aar2uts` checks on Android
+
+[`audit-16k`](docs/audit-16k.md) adds an absolute current-state plugin AAR check, with archive/native hashes and optional Toolkit resolved dependency evidence. Its exits are 0 (specified scope passed), 1 (known failure) and 2 (incomplete, unsupported or no applicable ELF64 input). It does not change the relative `upgrade` exits below or verify final APK packaging/runtime.
 
 1. **Archive & ZIP safety (`aar2uts/parser.py`)**:
    - Validates ZIP structure and CRCs, rejects zip-slip / unsafe entry paths and oversized archives, requires `AndroidManifest.xml` for `.aar` inputs, and records input SHA-256 snapshots.
@@ -56,7 +85,7 @@ unsupported or no applicable ELF64 input). It does not change the relative
    - Reads `0xCAFEBABE` class headers, constant pool (`Utf8`, `Class`, `NameAndType`, `Long`/`Double` 2-slot entries, `MethodHandle`, `InvokeDynamic`, `Module`), `MethodParameters`, access flags, `public`/`protected` constructors, methods, fields, and callback/listener interfaces (`Listener`, `Callback`, `Observer`, `Handler`, `Delegate`, etc.).
    - Maps JVM descriptors to TypeScript/UTS types (`string`, `number`, `boolean`, `void`, `Array<T>`, `any`).
 4. **16 KB ELF `PT_LOAD` & JNI `.dynsym` audit (`aar2uts/elf_check.py`)**:
-   - Inspects every `jni/<abi>/*.so` (and `lib/<abi>/*.so` in `upgrade`) ELF32/ELF64 program header table for `PT_LOAD p_align >= 16384` and `(p_offset - p_vaddr) % p_align == 0`, and parses `.dynsym`/`.dynstr` for exported `JNI_OnLoad` / `Java_*` symbols.
+   - Inspects every `jni/<abi>/*.so` (and `lib/<abi>/*.so` in `upgrade` / `harmony-audit`) ELF32/ELF64 program header table for `PT_LOAD p_align >= 16384` and `(p_offset - p_vaddr) % p_align == 0`, and parses `.dynsym`/`.dynstr` for exported `JNI_OnLoad` / `Java_*` symbols.
    - Honestly reports `elf64_count == 0` (pure-Java AARs or 32-bit-only AARs) as `no_64bit_native_libs` rather than falsely claiming 16 KB verification.
 
 ## `aar2uts upgrade` workflow (`aar2uts/upgrade.py`)
@@ -84,23 +113,17 @@ python -m aar2uts upgrade <old_archive> <new_archive> --out <new_dir> [--plugin-
 
 | Exit code | Output stream | Meaning |
 | --- | --- | --- |
-| `0` | stdout JSON | `inspect` passed (`pass` or `no_64bit_native_libs`), `generate` created the new scaffold, or `upgrade` found no breaking changes, 16 KB regressions, or disallowed manifest additions |
-| `1` | stdout JSON | `inspect` detected 16 KB ELF64 alignment failure/invalid ELF, or `upgrade` detected breaking JVM/JNI changes, 16 KB failure/regression, newly `exported="true"` components, `minSdkVersion` increase, or disallowed permission additions |
-| `2` | stderr JSON | Invalid CLI arguments, missing/corrupt input, missing `--plugin-dir`/`utssdk/interface.uts`, missing `.aar` manifest, or existing `--out` path (`E_OUTPUT_EXISTS`) |
+| `0` | stdout | `inspect` passed (`pass` or `no_64bit_native_libs`), `generate` created the new scaffold, `upgrade` found no breaking issues, `audit-16k` passed, or `harmony-audit` passed with zero blocking findings at or above `--fail-on` |
+| `1` | stdout | `inspect` detected 16 KB ELF64 failure/invalid ELF, `upgrade` detected breaking JVM/JNI/16 KB/manifest issues, `audit-16k` detected a failing ELF64 library, or `harmony-audit` detected blocking `HM1xx`/`HM2xx` findings |
+| `2` | stderr JSON | Invalid CLI arguments, missing/corrupt input, invalid ELF, missing `--plugin-dir` or `--native-src`, missing `.aar` manifest, or existing `--out` path (`E_OUTPUT_EXISTS`) |
 
 Stable error codes: `E_ARGUMENT`, `E_NOT_FOUND`, `E_ARCHIVE`, `E_OUTPUT_EXISTS`, `E_OUTPUT_PARENT`, `E_IO`, `E_PARSE`. See [the full design contract](docs/design/contract.md).
 
-`generate` can return `0` and create a scaffold even when native alignment inspection fails. Check its `native_libs` and `warnings` fields; scaffold creation does not mean the SDK passed inspection. Use `inspect` or `upgrade` when gating on alignment or compatibility.
+`generate` can return `0` and create a scaffold even when native alignment inspection fails. Check its `native_libs` and `warnings` fields; scaffold creation does not mean the SDK passed inspection. Use `inspect`, `audit-16k`, `upgrade`, or `harmony-audit` for CI gating.
 
 ## Generated UTS scaffold layout (`generate`)
 
-Optional [`--thread-safe-callbacks`](docs/thread-safe-callbacks.md) creates a
-uni-app Vue 3 Android / HBuilderX 5.07 template for direct single-method void
-interfaces with zero or String parameters. Delivery uses the platform main
-dispatcher and rechecks the subscription inside each queued closure. Unsupported
-signatures (including synchronous return values) exit 2 before output creation;
-default generation is unchanged. This preview still requires SDK contract,
-HBuilderX and device verification.
+Optional [`--thread-safe-callbacks`](docs/thread-safe-callbacks.md) creates a uni-app Vue 3 Android / HBuilderX 5.07 template for direct single-method void interfaces with zero or String parameters. Delivery uses the platform main dispatcher and rechecks the subscription inside each queued closure. Unsupported signatures (including synchronous return values) exit 2 before output creation; default generation is unchanged. This preview still requires SDK contract, HBuilderX and device verification.
 
 `generate` requires a non-existent `--out` target (even an empty directory is refused with exit code `2`) whose parent directory already exists:
 
@@ -128,19 +151,20 @@ pip install -r requirements-mcp.txt
 python server.py
 ```
 
-`server.py` uses a conditional `mcp==2.3.0` import and exposes two strictly read-only tools (`read_only_hint=True`, `open_world_hint=False`):
+`server.py` uses a conditional `mcp==2.3.0` import and exposes three strictly read-only tools (`read_only_hint=True`, `open_world_hint=False`):
 
 - `aar2uts_inspect(archive_path)` — returns `{exit_code, report}` from `python -B -m aar2uts inspect`.
 - `aar2uts_upgrade_audit(old_archive, new_archive, allow_permission_additions=False)` — runs the 4-dimensional upgrade audit in memory (writes zero files) and returns `{exit_code, report}`.
+- `aar2uts_harmony_audit(archive_path, plugin_dir=None, native_src=None, fail_on="high")` — runs the HarmonyOS NEXT NAPI & UTS parity gate in memory (writes zero files, auto-redacted) and returns `{exit_code, report}`.
 
 See [SKILL.md](SKILL.md) for agent integration guidance.
 
 ## Scope & honest limits
 
-- **Static analysis only**: `aar2uts` does not execute Android Gradle builds, merge resources/R8 consumer rules, load `.so` files via JNI (`RegisterNatives`), or run an Android emulator/device.
+- **Static analysis only**: `aar2uts` does not execute Android Gradle builds, DevEco Studio NAPI CMake builds, HBuilderX compilation, R8/ProGuard merging, JNI `RegisterNatives` loading, or emulator/device execution.
 - **Type inference limits**: JVM bytecode without `-parameters` omits parameter names (defaulting to `arg0`, `arg1`, ...); non-primitive external Java parameters/returns map to `any` in `interface.uts` for manual refinement.
-- **No overwrite guarantee**: `generate` and `upgrade` refuse existing `--out` targets, and `upgrade` never mutates `--plugin-dir`.
-- **Required downstream checks**: Compile generated/patched `uni_modules` plugins inside HBuilderX as a custom Android debug base on a physical device, and replace placeholder markers in `chaos-regression.json` before executing `droid-chaos`.
+- **No overwrite guarantee**: `generate`, `upgrade`, `audit-16k`, and `harmony-audit` refuse existing `--out` targets, and never mutate `--plugin-dir` or `--native-src`.
+- **Required downstream checks**: Compile generated/patched Android plugins in an HBuilderX custom debug base, compile HarmonyOS `harmony-scaffold/` drafts in DevEco Studio + HBuilderX, and verify on physical devices. Replace placeholder markers in `chaos-regression.json` before running `droid-chaos`.
 
 ## Contributing & license
 

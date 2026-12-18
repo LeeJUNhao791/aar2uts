@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="530" viewBox="0 0 980 530" role="img" aria-labelledby="title desc">
+  <title id="title">aar2uts v0.4.0-preview.1: HarmonyOS NEXT NAPI &amp; UTS Parity Gate</title>
+  <desc id="desc">Offline Python 3.11+ standard-library pipeline auditing Android AAR/JAR archives, uni-app UTS plugins (HM101-HM103), and C/C++ JNI sources (HM201-HM203) for HarmonyOS NEXT ArkTS and Node-API parity, with automatic redaction, strict 0/1/2 exit codes, read-only MCP tool, and create-only HM3xx scaffold output.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334e68"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4338ca"/>
+    </marker>
+  </defs>
+
+  <rect width="980" height="530" fill="#f4f7fb" rx="12"/>
+
+  <!-- Header -->
+  <text x="32" y="40" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="23" font-weight="700" fill="#102a43">aar2uts harmony-audit | HarmonyOS NEXT NAPI &amp; UTS Parity Gate</text>
+  <text x="32" y="64" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#486581">v0.4.0-preview.1 · Pure Python 3.11+ Stdlib · 100% Offline · Auto-Redacted (&lt;USER_HOME&gt; / &lt;REDACTED_SECRET&gt;) · Strict Exit 0/1/2</text>
+
+  <!-- Column 1: Read-Only Inputs -->
+  <g transform="translate(32 90)">
+    <rect width="236" height="364" rx="10" fill="#ffffff" stroke="#bcccdc" stroke-width="1.5"/>
+    <rect width="236" height="38" rx="10" fill="#102a43"/>
+    <rect y="26" width="236" height="12" fill="#102a43"/>
+    <text x="14" y="24" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">1. Read-Only Inputs</text>
+
+    <g transform="translate(14 52)">
+      <rect width="208" height="84" rx="6" fill="#f8fafc" stroke="#d9e2ec"/>
+      <text x="12" y="22" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#102a43">&lt;sdk.aar | .jar&gt;</text>
+      <text x="12" y="40" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#486581">ELF .dynsym / .dynstr symbols</text>
+      <text x="12" y="56" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#486581">JNI_OnLoad &amp; Java_* surface</text>
+      <text x="12" y="72" font-family="Segoe UI, sans-serif" font-size="11" fill="#0f766e">Pure-Java AARs: honest 0 alerts</text>
+    </g>
+
+    <g transform="translate(14 148)">
+      <rect width="208" height="84" rx="6" fill="#f8fafc" stroke="#d9e2ec"/>
+      <text x="12" y="22" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#102a43">--plugin-dir &lt;uts&gt;</text>
+      <text x="12" y="40" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#486581">utssdk/**/*.uts &amp; *.ts</text>
+      <text x="12" y="56" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#486581">ArkTS structural types &amp; guards</text>
+      <text x="12" y="72" font-family="Segoe UI, sans-serif" font-size="11" fill="#627d98">Never mutated in place</text>
+    </g>
+
+    <g transform="translate(14 244)">
+      <rect width="208" height="84" rx="6" fill="#f8fafc" stroke="#d9e2ec"/>
+      <text x="12" y="22" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#102a43">--native-src &lt;cpp&gt;</text>
+      <text x="12" y="40" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#486581">.c / .cpp / .h / .hpp files</text>
+      <text x="12" y="56" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#486581">JNIEXPORT, JavaVM, reflection</text>
+      <text x="12" y="72" font-family="Segoe UI, sans-serif" font-size="11" fill="#627d98">Comment- &amp; string-aware scan</text>
+    </g>
+
+    <text x="14" y="348" font-family="Consolas, monospace" font-size="11" fill="#486581">--fail-on high|medium|low</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="268" y1="272" x2="314" y2="272" stroke="#334e68" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Column 2: Static Parity Gate Engine -->
+  <g transform="translate(318 90)">
+    <rect width="286" height="364" rx="10" fill="#ffffff" stroke="#5eead4" stroke-width="1.8"/>
+    <rect width="286" height="38" rx="10" fill="#0f766e"/>
+    <rect y="26" width="286" height="12" fill="#0f766e"/>
+    <text x="14" y="24" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">2. HM1xx / HM2xx Parity Engine</text>
+
+    <text x="16" y="64" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#115e59">HM101 · Strict Object Types (HIGH)</text>
+    <text x="16" y="81" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">Untyped / anonymous object literals on boundaries</text>
+
+    <line x1="16" y1="93" x2="270" y2="93" stroke="#e2e8f0"/>
+
+    <text x="16" y="113" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#115e59">HM102 · ArkTS AOT Bans (HIGH)</text>
+    <text x="16" y="130" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">any/unknown, eval, Object.assign, obj[k]=</text>
+
+    <line x1="16" y1="142" x2="270" y2="142" stroke="#e2e8f0"/>
+
+    <text x="16" y="162" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#b45309">HM103 · Lifecycle &amp; Concurrency</text>
+    <text x="16" y="179" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">UTSAndroid/Activity -&gt; UIAbilityContext + guard</text>
+
+    <line x1="16" y1="191" x2="270" y2="191" stroke="#e2e8f0"/>
+
+    <text x="16" y="211" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#991b1b">HM201 · JNI -&gt; NAPI Binding (HIGH)</text>
+    <text x="16" y="228" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">1-to-1 Java_* -&gt; napi_define_properties map</text>
+
+    <line x1="16" y1="240" x2="270" y2="240" stroke="#e2e8f0"/>
+
+    <text x="16" y="260" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#991b1b">HM202 · Async Threading (HIGH)</text>
+    <text x="16" y="277" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">JavaVM/GlobalRef -&gt; napi_create/release_tsfn</text>
+
+    <line x1="16" y1="289" x2="270" y2="289" stroke="#e2e8f0"/>
+
+    <text x="16" y="309" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#b45309">HM203 · JVM Reflection (MEDIUM)</text>
+    <text x="16" y="326" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">FindClass/GetMethodID -&gt; napi_get_named_property</text>
+
+    <line x1="16" y1="338" x2="270" y2="338" stroke="#e2e8f0"/>
+    <text x="16" y="355" font-family="Segoe UI, sans-serif" font-size="11" fill="#486581">Mandatory Redaction on stdout, stderr, JSON/MD/HTML</text>
+  </g>
+
+  <!-- Connectors 2 -> 3 -->
+  <path d="M 604 146 L 644 146" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)"/>
+  <path d="M 604 274 L 644 274" fill="none" stroke="#4338ca" stroke-width="2" marker-end="url(#arrow-indigo)"/>
+  <path d="M 604 402 L 644 402" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)"/>
+
+  <!-- Column 3 Top: 3-State Gate & MCP -->
+  <g transform="translate(648 90)">
+    <rect width="300" height="112" rx="10" fill="#ffffff" stroke="#99f6e4" stroke-width="1.6"/>
+    <rect width="300" height="30" rx="10" fill="#0f766e"/>
+    <rect y="18" width="300" height="12" fill="#0f766e"/>
+    <text x="14" y="20" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ffffff">3a. Strict 3-State Gate &amp; MCP</text>
+    <text x="14" y="50" font-family="Consolas, monospace" font-size="11" fill="#166534">0: pass (no findings &gt;= --fail-on)</text>
+    <text x="14" y="68" font-family="Consolas, monospace" font-size="11" fill="#991b1b">1: fail (blocking HM1xx/HM2xx)</text>
+    <text x="14" y="86" font-family="Consolas, monospace" font-size="11" fill="#92400e">2: unable (bad input / --out exists)</text>
+    <text x="14" y="103" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#486581">Read-only MCP: aar2uts_harmony_audit</text>
+  </g>
+
+  <!-- Column 3 Middle: HM3xx Scaffold -->
+  <g transform="translate(648 214)">
+    <rect width="300" height="124" rx="10" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.6"/>
+    <rect width="300" height="30" rx="10" fill="#3730a3"/>
+    <rect y="18" width="300" height="12" fill="#3730a3"/>
+    <text x="14" y="20" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ffffff">3b. HM3xx Scaffold (--out new-dir)</text>
+    <text x="14" y="50" font-family="Consolas, monospace" font-size="11" fill="#102a43">app-harmony/index.uts (ArkTS typed)</text>
+    <text x="14" y="68" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#3730a3">UIAbilityContext + activeSubscriptionId + dispose</text>
+    <text x="14" y="88" font-family="Consolas, monospace" font-size="11" fill="#102a43">app-harmony/napi_bridge_stub.cpp</text>
+    <text x="14" y="106" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#3730a3">napi_module_register + create/release_tsfn</text>
+  </g>
+
+  <!-- Column 3 Bottom: Reports & Honesty -->
+  <g transform="translate(648 350)">
+    <rect width="300" height="104" rx="10" fill="#ffffff" stroke="#fde68a" stroke-width="1.6"/>
+    <rect width="300" height="30" rx="10" fill="#92400e"/>
+    <rect y="18" width="300" height="12" fill="#92400e"/>
+    <text x="14" y="20" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ffffff">3c. Audited Reports (Create-Only)</text>
+    <text x="14" y="50" font-family="Consolas, monospace" font-size="11" fill="#102a43">report.json · report.md</text>
+    <text x="14" y="68" font-family="Consolas, monospace" font-size="11" fill="#92400e">report.html (CSP script-src 'none')</text>
+    <text x="14" y="88" font-family="Consolas, monospace" font-size="11" fill="#102a43">README-harmony-migration.md</text>
+  </g>
+
+  <!-- Footer Caveat -->
+  <rect x="32" y="472" width="916" height="40" rx="6" fill="#e6fffa" stroke="#99f6e4"/>
+  <text x="48" y="497" font-family="Segoe UI, sans-serif" font-size="12" fill="#134e4a">Honest boundary: Static audit &amp; read-only scaffold draft only. Compile in DevEco Studio + HBuilderX and validate on a physical HarmonyOS NEXT device.</text>
+</svg>

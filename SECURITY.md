@@ -4,14 +4,14 @@
 
 | Version | Supported |
 | --- | --- |
-| `0.3.x` (source previews) | Yes |
-| `< 0.3.0` | No |
+| `0.4.x` (source previews) | Yes |
+| `< 0.4.0` | No |
 
 ## Scope Boundaries
 
-`aar2uts` statically parses untrusted Android `.aar` and `.jar` ZIP archives, text and binary AXML `AndroidManifest.xml` files, JVM `.class` bytecode, ELF32/ELF64 program headers and `.dynsym`/`.dynstr` tables, and optional Toolkit AAR manifests offline using Python 3.11+ standard library modules (plus an optional local read-only MCP stdio adapter in `server.py`).
+`aar2uts` statically parses untrusted Android `.aar` and `.jar` ZIP archives, text and binary AXML `AndroidManifest.xml` files, JVM `.class` bytecode, ELF32/ELF64 program headers and `.dynsym`/`.dynstr` tables, optional Toolkit AAR manifests, and read-only UTS/C++ sources (`harmony-audit`) offline using Python 3.11+ standard library modules (plus an optional local read-only MCP stdio adapter in `server.py`).
 
-- **Static & offline scope**: Core commands (`inspect`, `generate`, `upgrade`, `audit-16k`) run offline with zero third-party dependencies, do not run Gradle builds, do not load native `.so` libraries, refuse existing `--out` paths, and never modify `--plugin-dir` in place.
+- **Static & offline scope**: Core commands (`inspect`, `generate`, `upgrade`, `audit-16k`, `harmony-audit`) run offline with zero third-party dependencies, do not run Gradle/DevEco/HBuilderX builds, do not load native `.so` libraries, refuse existing `--out` paths, and never modify `--plugin-dir` or `--native-src` in place. `harmony-audit` also automatically redacts host user paths (`<USER_HOME>`) and secret token prefixes (`<REDACTED_SECRET>`).
 - **Optional `javap` fallback**: When the pure-Python `.class` parser cannot parse a class (or when `--javap` is passed), `inspect` and `generate` may invoke `javap` from `PATH` if available.
 
 ## Reporting a Vulnerability

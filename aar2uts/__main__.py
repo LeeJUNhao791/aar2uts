@@ -11,6 +11,7 @@ from . import __version__
 from .audit16k import audit_plugin_16k, render_audit_markdown
 from .errors import Aar2UtsError, E_ARGUMENT
 from .generator import generate_uts_plugin
+from .harmony_audit import redact_error_dict, render_harmony_text, run_harmony_audit_to_dir
 from .parser import inspect_archive
 from .upgrade import run_upgrade_to_dir
 
@@ -102,11 +103,46 @@ def _build_parser() -> _JsonArgumentParser:
         action="store_true",
         help="Optionally invoke JDK javap if installed on PATH.",
     )
+
+    harmony_p = subparsers.add_parser(
+        "harmony-audit",
+        help="Audit Android AAR/JAR, UTS plugin, and C/C++ JNI sources for HarmonyOS NEXT NAPI & ArkTS parity.",
+    )
+    harmony_p.add_argument("archive", help="Path to the .aar or .jar file.")
+    harmony_p.add_argument(
+        "--plugin-dir",
+        default=None,
+        help="Optional existing uni-app UTS plugin directory (scanned strictly read-only).",
+    )
+    harmony_p.add_argument(
+        "--native-src",
+        default=None,
+        help="Optional C/C++ native source directory (scanned strictly read-only).",
+    )
+    harmony_p.add_argument(
+        "--out",
+        default=None,
+        help="Optional new output directory for reports & HarmonyOS scaffold (refuses existing paths).",
+    )
+    harmony_p.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="Stdout report format: text (default) or json.",
+    )
+    harmony_p.add_argument(
+        "--fail-on",
+        choices=("high", "medium", "low"),
+        default="high",
+        help="Minimum severity threshold that causes exit code 1 (default: high).",
+    )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
+    raw_argv = list(argv) if argv is not None else sys.argv[1:]
+    is_harmony = bool(raw_argv and raw_argv[0] == "harmony-audit")
     try:
         args = parser.parse_args(list(argv) if argv is not None else None)
         if args.command == "inspect":
@@ -138,9 +174,23 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             print(json.dumps(report, indent=2, ensure_ascii=False))
             return int(report["exit_code"])
+        if args.command == "harmony-audit":
+            report = run_harmony_audit_to_dir(
+                args.archive,
+                plugin_dir=args.plugin_dir,
+                native_src=args.native_src,
+                output_dir=args.out,
+                fail_on=args.fail_on,
+            )
+            if args.format == "json":
+                print(json.dumps(report, indent=2, ensure_ascii=False))
+            else:
+                print(render_harmony_text(report))
+            return int(report["exit_code"])
         raise Aar2UtsError(E_ARGUMENT, f"Unknown command: {args.command}")
     except Aar2UtsError as err:
-        print(json.dumps(err.to_dict(), indent=2, ensure_ascii=False), file=sys.stderr)
+        payload = redact_error_dict(err.to_dict()) if is_harmony else err.to_dict()
+        print(json.dumps(payload, indent=2, ensure_ascii=False), file=sys.stderr)
         return err.exit_code
 
 
