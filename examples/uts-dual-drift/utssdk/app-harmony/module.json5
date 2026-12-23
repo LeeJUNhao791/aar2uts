@@ -1,0 +1,22 @@
+{
+  // Synthetic HarmonyOS NEXT module.json5 fixture with intentional UP201 & UP202 issues
+  "module": {
+    "name": "ble_scanner_drift",
+    "type": "har",
+    "requestPermissions": [
+      {
+        // UP202: missing store-mandatory `reason` and `usedScene` for user_grant permission
+        "name": "ohos.permission.ACCESS_BLUETOOTH",
+      },
+      {
+        // UP201: declared on HarmonyOS only (Android lacks RECORD_AUDIO)
+        "name": "ohos.permission.MICROPHONE",
+        "reason": "$string:reason_mic",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse",
+        },
+      },
+    ],
+  },
+}

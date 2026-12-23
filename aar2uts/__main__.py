@@ -14,6 +14,12 @@ from .generator import generate_uts_plugin
 from .harmony_audit import redact_error_dict, render_harmony_text, run_harmony_audit_to_dir
 from .parser import inspect_archive
 from .upgrade import run_upgrade_to_dir
+from .uts_parity import (
+    render_uts_parity_html,
+    render_uts_parity_markdown,
+    render_uts_parity_text,
+    run_uts_parity_to_dir,
+)
 
 
 class _JsonArgumentParser(argparse.ArgumentParser):
@@ -136,13 +142,43 @@ def _build_parser() -> _JsonArgumentParser:
         default="high",
         help="Minimum severity threshold that causes exit code 1 (default: high).",
     )
+
+    parity_p = subparsers.add_parser(
+        "uts-parity",
+        help="Gate uni-app x dual-platform UTS plugin parity across Android (app-android) and HarmonyOS NEXT (app-harmony).",
+    )
+    parity_p.add_argument(
+        "plugin_dir",
+        help="Path to the uni-app UTS plugin directory or utssdk directory (inspected strictly read-only).",
+    )
+    parity_p.add_argument(
+        "--format",
+        choices=("text", "json", "markdown", "html"),
+        default=None,
+        help="Stdout report format: text (default), json, markdown, or html.",
+    )
+    parity_p.add_argument(
+        "--json",
+        action="store_true",
+        help="Shorthand for --format json.",
+    )
+    parity_p.add_argument(
+        "--out",
+        default=None,
+        help="Optional new output directory for uts-parity-report.{json,md,html} (refuses existing paths).",
+    )
+    parity_p.add_argument(
+        "--require-harmony",
+        action="store_true",
+        help="Require app-harmony/ implementation presence and fail with exit 1 if missing.",
+    )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     raw_argv = list(argv) if argv is not None else sys.argv[1:]
-    is_harmony = bool(raw_argv and raw_argv[0] == "harmony-audit")
+    redact_errors = bool(raw_argv and raw_argv[0] in ("harmony-audit", "uts-parity"))
     try:
         args = parser.parse_args(list(argv) if argv is not None else None)
         if args.command == "inspect":
@@ -187,9 +223,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 print(render_harmony_text(report))
             return int(report["exit_code"])
+        if args.command == "uts-parity":
+            if args.json and args.format is not None and args.format != "json":
+                raise Aar2UtsError(
+                    E_ARGUMENT,
+                    f"Cannot combine --json with --format {args.format}.",
+                )
+            effective_format = "json" if args.json else (args.format or "text")
+            report = run_uts_parity_to_dir(
+                args.plugin_dir,
+                output_dir=args.out,
+                require_harmony=args.require_harmony,
+            )
+            if effective_format == "json":
+                print(json.dumps(report, indent=2, ensure_ascii=False))
+            elif effective_format == "markdown":
+                print(render_uts_parity_markdown(report), end="")
+            elif effective_format == "html":
+                print(render_uts_parity_html(report), end="")
+            else:
+                print(render_uts_parity_text(report))
+            return int(report["exit_code"])
         raise Aar2UtsError(E_ARGUMENT, f"Unknown command: {args.command}")
     except Aar2UtsError as err:
-        payload = redact_error_dict(err.to_dict()) if is_harmony else err.to_dict()
+        payload = redact_error_dict(err.to_dict()) if redact_errors else err.to_dict()
         print(json.dumps(payload, indent=2, ensure_ascii=False), file=sys.stderr)
         return err.exit_code
 

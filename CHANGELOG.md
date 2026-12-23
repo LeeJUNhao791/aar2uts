@@ -2,6 +2,16 @@
 
 Dates are recorded in UTC.
 
+## v0.5.0-preview.1 - 2026-12-23
+
+- Add `aar2uts uts-parity <plugin-dir> [--format text|json|markdown|html] [--json] [--out <new-dir>] [--require-harmony]` (`aar2uts/uts_parity.py`) — a 100% offline, Python 3.11+ standard-library **dual-platform `uni-app x` UTS parity gate** across Android (`app-android/`, Kotlin/UTS + 16 KB `.aar`) and HarmonyOS NEXT (`app-harmony/`, ArkTS/UTS + `module.json5` + `.har`/`.so`) with strict 3-state exits (`0` pass, `1` parity/compliance fail, `2` unable/invalid dir/symlink refusal/existing `--out`):
+  - **`UP1xx` (Export & Contract Parity)**: flags missing exported functions, types, enums, and error-code constants between `utssdk/interface.uts`, `app-android/index.uts`, and `app-harmony/index.uts` (`UP101`), plus `async`/`Promise` vs sync return drift, required parameter count mismatches, and missing `UniError`/`ERR_*` error-code handling (`UP102`).
+  - **`UP2xx` (Permission & Manifest Symmetry)**: maps sensitive permissions across `app-android/AndroidManifest.xml` / `config.json` and JSON5-parsed `app-harmony/module.json5` (`requestPermissions`) across Bluetooth, Camera, Location, Microphone, Storage/Media, Contacts, Calendar, Sensors/Health, and Biometrics (`UP201`), and flags `user_grant` HarmonyOS permissions missing AppGallery-mandatory `reason` or `usedScene` metadata (`UP202`).
+  - **`UP3xx` (Dual-Platform Native ABI & Android 16 KB Linkage)**: reuses `aar2uts/elf_check.py` to flag 4 KB-aligned 64-bit `.so` libraries inside `app-android/libs/*.aar` and `*.so` (`UP301`), and audits `app-harmony/libs/*.har` (TAR/TGZ and ZIP formats with traversal/symlink refusal) and unpacked `.so` binaries for `arm64-v8a` parity while flagging legacy/bloated ABIs (`armeabi`, `armeabi-v7a`, `x86`, `x86_64`) (`UP302`).
+- Enforce strictly read-only scanning with symlink refusal, create-only `--out` emitting `uts-parity-report.json`, `uts-parity-report.md`, and zero-script CSP-hardened `uts-parity-report.html` (`script-src 'none'`), and automatic `<USER_HOME>` / `<REDACTED_SECRET>` redaction across stdout, stderr, and all reports.
+- Add bundled synthetic offline fixtures (`examples/uts-dual-drift/` triggering `UP101`–`UP302`, `examples/uts-dual-clean/` passing exit `0`), reproducible demo script (`examples/run_uts_parity_demo.py`), 15-second terminal GIF/SVG/transcript (`docs/assets/uts-parity-demo.*`), `docs/uts-parity.md`, and comprehensive tests (`tests/test_uts_parity.py`) while preserving 100% backward compatibility with `inspect`, `generate`, `upgrade`, `audit-16k`, `harmony-audit`, and MCP tools.
+- **Honest scope boundary**: Offline static parity gate only; does not replace HBuilderX / DevEco Studio compilation or physical Android and HarmonyOS NEXT device validation.
+
 ## v0.4.0-preview.1 - 2026-12-18
 
 - Add `aar2uts harmony-audit <aar_or_jar> [--plugin-dir <existing_uts_plugin>] [--native-src <cpp_dir>] [--out <new_dir>] [--format text|json] [--fail-on high|medium|low]` (`aar2uts/harmony_audit.py`) — a 100% offline, Python 3.11+ standard-library **HarmonyOS NEXT NAPI & UTS Parity Gate** with strict 3-state exit contract (`0` pass, `1` fail, `2` unable):

@@ -64,6 +64,8 @@ jobs:
               assert ru2.returncode == 2 and json.loads(ru2.stderr)['error']['code'] == 'E_OUTPUT_EXISTS', ru2
               rh_demo = subprocess.run([sys.executable, '-B', 'examples/run_harmony_demo.py'], capture_output=True, text=True)
               assert rh_demo.returncode == 0 and '[exit_code=1]' in rh_demo.stdout and '[exit_code=0]' in rh_demo.stdout and '[exit_code=2]' in rh_demo.stdout, rh_demo
+              up_demo = subprocess.run([sys.executable, '-B', 'examples/run_uts_parity_demo.py'], capture_output=True, text=True)
+              assert up_demo.returncode == 0 and '[exit_code=1]' in up_demo.stdout and '[exit_code=0]' in up_demo.stdout and '[exit_code=2]' in up_demo.stdout, up_demo
           EOF
 
   mcp:

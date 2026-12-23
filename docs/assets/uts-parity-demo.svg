@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="530" viewBox="0 0 980 530" role="img" aria-labelledby="title desc">
+  <title id="title">aar2uts v0.5.0-preview.1: uni-app x Dual-Platform UTS Parity Gate (Android &lt;-&gt; HarmonyOS NEXT)</title>
+  <desc id="desc">Offline Python 3.11+ standard-library pipeline gating uni-app x dual-platform UTS plugins across interface.uts, app-android/ (Kotlin/UTS + 16 KB ELF64 .aar), and app-harmony/ (ArkTS/UTS + module.json5 + .har/.so) with rule families UP101-UP302, mandatory redaction, strict 0/1/2 exit codes, and create-only JSON/MD/HTML reports.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334e68"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4338ca"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <rect width="980" height="530" fill="#f4f7fb" rx="12"/>
+
+  <!-- Header -->
+  <text x="32" y="40" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="22.5" font-weight="700" fill="#102a43">aar2uts uts-parity | Android &lt;-&gt; HarmonyOS NEXT Dual-Platform UTS Gate</text>
+  <text x="32" y="64" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#486581">v0.5.0-preview.1 · Pure Python 3.11+ Stdlib · 100% Offline · Symlink-Safe Read-Only · Auto-Redacted · Exit 0/1/2</text>
+
+  <!-- Column 1: Dual-Platform Plugin Layout -->
+  <g transform="translate(32 90)">
+    <rect width="236" height="364" rx="10" fill="#ffffff" stroke="#bcccdc" stroke-width="1.5"/>
+    <rect width="236" height="38" rx="10" fill="#102a43"/>
+    <rect y="26" width="236" height="12" fill="#102a43"/>
+    <text x="14" y="24" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">1. Read-Only UTS Plugin</text>
+
+    <g transform="translate(14 52)">
+      <rect width="208" height="76" rx="6" fill="#f8fafc" stroke="#d9e2ec"/>
+      <text x="12" y="21" font-family="Consolas, monospace" font-size="12" font-weight="700" fill="#102a43">utssdk/interface.uts</text>
+      <text x="12" y="39" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#486581">Exported API functions, types,</text>
+      <text x="12" y="55" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#486581">enums &amp; error-code constants</text>
+    </g>
+
+    <g transform="translate(14 140)">
+      <rect width="208" height="92" rx="6" fill="#f0fdf4" stroke="#bbf7d0"/>
+      <text x="12" y="21" font-family="Consolas, monospace" font-size="12" font-weight="700" fill="#166534">utssdk/app-android/</text>
+      <text x="12" y="39" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">index.uts (Kotlin/UTS exports)</text>
+      <text x="12" y="55" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">AndroidManifest.xml + config.json</text>
+      <text x="12" y="71" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">libs/*.aar &amp; *.so (ELF64 16 KB)</text>
+      <text x="12" y="85" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#166534">Strictly read-only · symlinks refused</text>
+    </g>
+
+    <g transform="translate(14 244)">
+      <rect width="208" height="92" rx="6" fill="#eef2ff" stroke="#c7d2fe"/>
+      <text x="12" y="21" font-family="Consolas, monospace" font-size="12" font-weight="700" fill="#3730a3">utssdk/app-harmony/</text>
+      <text x="12" y="39" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">index.uts (ArkTS/UTS exports)</text>
+      <text x="12" y="55" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">module.json5 (requestPermissions)</text>
+      <text x="12" y="71" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">libs/*.har (tar/zip) &amp; *.so ABI</text>
+      <text x="12" y="85" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#3730a3">Optional --require-harmony gate</text>
+    </g>
+
+    <text x="14" y="352" font-family="Consolas, monospace" font-size="10.8" fill="#486581">--format text|json|markdown|html</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="268" y1="272" x2="314" y2="272" stroke="#334e68" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Column 2: UP1xx-UP3xx Parity Engine -->
+  <g transform="translate(318 90)">
+    <rect width="286" height="364" rx="10" fill="#ffffff" stroke="#5eead4" stroke-width="1.8"/>
+    <rect width="286" height="38" rx="10" fill="#0f766e"/>
+    <rect y="26" width="286" height="12" fill="#0f766e"/>
+    <text x="14" y="24" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">2. UP1xx – UP3xx Parity Engine</text>
+
+    <text x="16" y="64" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#115e59">UP101 · Exported Symbol Parity</text>
+    <text x="16" y="81" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">interface.uts fns/types/ERR_* on both OSes</text>
+
+    <line x1="16" y1="93" x2="270" y2="93" stroke="#e2e8f0"/>
+
+    <text x="16" y="113" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#115e59">UP102 · Function Contract Drift</text>
+    <text x="16" y="130" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">async/Promise vs sync, arity, UniError codes</text>
+
+    <line x1="16" y1="142" x2="270" y2="142" stroke="#e2e8f0"/>
+
+    <text x="16" y="162" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#3730a3">UP201 · Permission Symmetry</text>
+    <text x="16" y="179" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">BLE/Camera/Location/Mic/Media Android &lt;-&gt; OHOS</text>
+
+    <line x1="16" y1="191" x2="270" y2="191" stroke="#e2e8f0"/>
+
+    <text x="16" y="211" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#3730a3">UP202 · user_grant Metadata</text>
+    <text x="16" y="228" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">module.json5 reason + usedScene store gate</text>
+
+    <line x1="16" y1="240" x2="270" y2="240" stroke="#e2e8f0"/>
+
+    <text x="16" y="260" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#991b1b">UP301 · Android 16 KB ELF64</text>
+    <text x="16" y="277" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">Flags 4 KB arm64-v8a .so inside libs/*.aar</text>
+
+    <line x1="16" y1="289" x2="270" y2="289" stroke="#e2e8f0"/>
+
+    <text x="16" y="309" font-family="Consolas, monospace" font-size="12.5" font-weight="700" fill="#991b1b">UP302 · HarmonyOS .har/.so ABI</text>
+    <text x="16" y="326" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#334e68">Verifies arm64-v8a parity; flags x86/legacy</text>
+
+    <line x1="16" y1="338" x2="270" y2="338" stroke="#e2e8f0"/>
+    <text x="16" y="355" font-family="Segoe UI, sans-serif" font-size="11" fill="#486581">Auto-redacts &lt;USER_HOME&gt; &amp; &lt;REDACTED_SECRET&gt;</text>
+  </g>
+
+  <!-- Connectors 2 -> 3 -->
+  <path d="M 604 146 L 644 146" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)"/>
+  <path d="M 604 274 L 644 274" fill="none" stroke="#4338ca" stroke-width="2" marker-end="url(#arrow-indigo)"/>
+  <path d="M 604 402 L 644 402" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)"/>
+
+  <!-- Column 3 Top: 3-State CI Exit Gate -->
+  <g transform="translate(648 90)">
+    <rect width="300" height="112" rx="10" fill="#ffffff" stroke="#99f6e4" stroke-width="1.6"/>
+    <rect width="300" height="30" rx="10" fill="#0f766e"/>
+    <rect y="18" width="300" height="12" fill="#0f766e"/>
+    <text x="14" y="20" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ffffff">3a. Strict 3-State Exit Gate</text>
+    <text x="14" y="50" font-family="Consolas, monospace" font-size="11" fill="#166534">0: PASS (0 parity/compliance blockers)</text>
+    <text x="14" y="68" font-family="Consolas, monospace" font-size="11" fill="#991b1b">1: FAIL (UP101-UP302 drift detected)</text>
+    <text x="14" y="86" font-family="Consolas, monospace" font-size="11" fill="#92400e">2: UNABLE (bad dir/symlink/--out exists)</text>
+    <text x="14" y="103" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#486581">Deterministic JSON / text / MD / HTML stdout</text>
+  </g>
+
+  <!-- Column 3 Middle: Create-Only Reports -->
+  <g transform="translate(648 214)">
+    <rect width="300" height="124" rx="10" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.6"/>
+    <rect width="300" height="30" rx="10" fill="#3730a3"/>
+    <rect y="18" width="300" height="12" fill="#3730a3"/>
+    <text x="14" y="20" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ffffff">3b. Create-Only Bundle (--out)</text>
+    <text x="14" y="52" font-family="Consolas, monospace" font-size="11" fill="#102a43">uts-parity-report.json</text>
+    <text x="14" y="72" font-family="Consolas, monospace" font-size="11" fill="#102a43">uts-parity-report.md</text>
+    <text x="14" y="92" font-family="Consolas, monospace" font-size="11" fill="#3730a3">uts-parity-report.html (script-src 'none')</text>
+    <text x="14" y="112" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#486581">Refuses existing --out (E_OUTPUT_EXISTS)</text>
+  </g>
+
+  <!-- Column 3 Bottom: Synthetic Demo Fixtures -->
+  <g transform="translate(648 350)">
+    <rect width="300" height="104" rx="10" fill="#ffffff" stroke="#fde68a" stroke-width="1.6"/>
+    <rect width="300" height="30" rx="10" fill="#92400e"/>
+    <rect y="18" width="300" height="12" fill="#92400e"/>
+    <text x="14" y="20" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ffffff">3c. Bundled Offline Fixtures</text>
+    <text x="14" y="50" font-family="Consolas, monospace" font-size="11" fill="#991b1b">examples/uts-dual-drift/  -&gt; exit 1</text>
+    <text x="14" y="70" font-family="Consolas, monospace" font-size="11" fill="#166534">examples/uts-dual-clean/  -&gt; exit 0</text>
+    <text x="14" y="90" font-family="Consolas, monospace" font-size="10.8" fill="#486581">examples/run_uts_parity_demo.py</text>
+  </g>
+
+  <!-- Footer Caveat -->
+  <rect x="32" y="472" width="916" height="40" rx="6" fill="#e6fffa" stroke="#99f6e4"/>
+  <text x="48" y="497" font-family="Segoe UI, sans-serif" font-size="12" fill="#134e4a">Honest boundary: Offline static parity gate only. Compile in HBuilderX + DevEco Studio and verify on physical Android and HarmonyOS NEXT devices.</text>
+</svg>

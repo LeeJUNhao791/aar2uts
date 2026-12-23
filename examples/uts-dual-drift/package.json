@@ -1,0 +1,9 @@
+{
+  "id": "demo-ble-scanner-drift",
+  "displayName": "Demo BLE Scanner (Synthetic Parity Drift Fixture)",
+  "version": "0.1.0",
+  "description": "Purely synthetic uni-app x dual-platform UTS plugin fixture intentionally exhibiting UP101-UP302 parity drift.",
+  "uni_modules": {
+    "dependencies": []
+  }
+}

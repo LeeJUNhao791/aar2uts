@@ -1,6 +1,6 @@
 ---
 name: aar2uts
-description: Inspect an Android .aar or .jar archive, scaffold a uni-app UTS Android plugin with @UTSJS.keepAlive and subscription-ID staleness guards, run a 4-dimensional SDK upgrade audit (16 KB ELF64, JNI symbols, JVM API, Manifest), or run the HarmonyOS NEXT NAPI & UTS parity gate (HM1xx-HM3xx).
+description: Inspect an Android .aar or .jar archive, scaffold a uni-app UTS Android plugin with @UTSJS.keepAlive and subscription-ID staleness guards, run a 4-dimensional SDK upgrade audit (16 KB ELF64, JNI symbols, JVM API, Manifest), run the HarmonyOS NEXT NAPI & UTS parity gate (HM1xx-HM3xx), or gate dual-platform Android <-> HarmonyOS NEXT UTS plugin parity (UP1xx-UP3xx).
 license: MIT
 ---
 
@@ -18,13 +18,14 @@ python -m aar2uts generate path/to/sdk.aar --out path/to/new-uts-plugin --plugin
 python -m aar2uts upgrade path/to/old-sdk.aar path/to/new-sdk.aar --out path/to/upgrade-report [--plugin-dir path/to/existing-uts-plugin] [--allow-permission-additions]
 python -m aar2uts audit-16k path/to/existing-uts-plugin --json
 python -m aar2uts harmony-audit path/to/sdk.aar [--plugin-dir path/to/existing-uts-plugin] [--native-src path/to/jni-cpp] [--out path/to/new-harmony-out] [--format text|json] [--fail-on high|medium|low]
+python -m aar2uts uts-parity path/to/existing-uts-plugin [--format text|json|markdown|html] [--json] [--out path/to/new-parity-out] [--require-harmony]
 ```
 
 ### Exit Codes
 
-- `0`: `inspect` passed (or found 0 64-bit `.so` files, reported as `no_64bit_native_libs`), `generate` created the new scaffold, `upgrade` found no breaking changes, `audit-16k` passed, or `harmony-audit` found zero blocking `HM1xx`/`HM2xx` findings at or above `--fail-on`.
-- `1`: `inspect` found one or more 64-bit native `.so` libraries failing `PT_LOAD` `p_align >= 16384` (or invalid ELF data), `upgrade` detected breaking JVM/JNI/16 KB/manifest changes, `audit-16k` detected a failing ELF64 library, or `harmony-audit` detected blocking `HM1xx`/`HM2xx` findings.
-- `2`: Invalid CLI arguments, missing/corrupt archive, invalid ELF, unsafe ZIP entry path, missing `--plugin-dir` or `--native-src`, or `--out` already exists (`E_OUTPUT_EXISTS`).
+- `0`: `inspect` passed (or found 0 64-bit `.so` files, reported as `no_64bit_native_libs`), `generate` created the new scaffold, `upgrade` found no breaking changes, `audit-16k` passed, `harmony-audit` found zero blocking `HM1xx`/`HM2xx` findings at or above `--fail-on`, or `uts-parity` found zero `UP1xx`–`UP3xx` parity/compliance issues.
+- `1`: `inspect` found one or more 64-bit native `.so` libraries failing `PT_LOAD` `p_align >= 16384` (or invalid ELF data), `upgrade` detected breaking JVM/JNI/16 KB/manifest changes, `audit-16k` detected a failing ELF64 library, `harmony-audit` detected blocking `HM1xx`/`HM2xx` findings, or `uts-parity` detected `UP101`–`UP302` dual-platform drift.
+- `2`: Invalid CLI arguments, missing/corrupt archive, invalid ELF, unsafe ZIP/TAR entry path, symlink refusal, missing `--plugin-dir` or `--native-src`, or `--out` already exists (`E_OUTPUT_EXISTS`).
 
 ### `harmony-audit` Output Bundle (`--out <new_dir>`)
 

@@ -1,0 +1,16 @@
+// Synthetic uni-app x UTS shared contract (offline fixture)
+export const ERR_PERMISSION_DENIED: number = 9010001
+
+export interface ScanOptions {
+  timeoutMs: number
+  allowDuplicates?: boolean
+}
+
+export interface ScanDevice {
+  id: string
+  rssi: number
+}
+
+export declare function startBleScan(options: ScanOptions): Promise<ScanDevice[]>
+export declare function stopBleScan(): void
+export declare function getAdapterState(): Promise<string>

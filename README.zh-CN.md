@@ -6,11 +6,19 @@
 [![Release](https://img.shields.io/github/v/release/LeeJUNhao791/aar2uts?include_prereleases)](https://github.com/LeeJUNhao791/aar2uts/releases)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-仅使用 Python 3.11+ 标准库静态分析 Android `.aar` / `.jar` 归档、生成 uni-app UTS Android 插件脚手架、执行四维 SDK 升级兼容性审计（`aar2uts upgrade`），并运行 **HarmonyOS NEXT NAPI 与 UTS 一致性门禁（`aar2uts harmony-audit`）**。
+仅使用 Python 3.11+ 标准库静态分析 Android `.aar` / `.jar` 归档、生成 uni-app UTS Android 插件脚手架、执行四维 SDK 升级兼容性审计（`aar2uts upgrade`）、审计 HarmonyOS NEXT NAPI 与 ArkTS 迁移（`aar2uts harmony-audit`），并运行 **`uni-app x` 双端 UTS 一致性门禁（Android ↔ HarmonyOS NEXT，`aar2uts uts-parity`）**。
 
-当前源码预览版为 **v0.4.0-preview.1**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前源码版本。
+当前源码预览版为 **v0.5.0-preview.1**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前源码版本。
 
-### HarmonyOS NEXT NAPI 与 UTS 一致性门禁（`v0.4.0-preview.1`）
+### `uni-app x` 双端 UTS 一致性门禁（`v0.5.0-preview.1`）
+
+![aar2uts uts-parity 15 秒离线终端演示：展示 UP101-UP302 漂移检出、clean 通过退出 0 与防覆盖退出 2](docs/assets/uts-parity-demo.gif)
+
+![aar2uts uts-parity 流程：UP1xx 导出契约一致性、UP2xx Android/鸿蒙权限对称性与 UP3xx 原生 ABI 及 16 KB 联动检查](docs/assets/uts-parity-demo.svg)
+
+> **仅做离线静态一致性门禁**：`uts-parity` 100% 离线运行于 Python 3.11+ 标准库，对 `<plugin-dir>` 严格只读并拒绝符号链接，自动脱敏本机路径（`<USER_HOME>`）与密钥前缀（`<REDACTED_SECRET>`），且拒绝覆盖已有 `--out`。静态门禁通过不能替代 **HBuilderX + DevEco Studio** 编译以及 **Android + HarmonyOS NEXT 真机**验证。演示输出完全由离线合成夹具实测采集（[原始脱敏记录](docs/assets/uts-parity-transcript.txt)、[演示脚本](examples/run_uts_parity_demo.py)）。
+
+### HarmonyOS NEXT NAPI 与 UTS 一致性门禁（`harmony-audit`）
 
 ![aar2uts harmony-audit 15 秒离线终端演示：展示 HM1xx/HM2xx 规则、JNI 到 NAPI 一对一映射、HM3xx 脚手架、PASS 退出 0 与防覆盖退出 2](docs/assets/harmony-audit-demo.gif)
 
@@ -49,12 +57,32 @@ python -m aar2uts harmony-audit path/to/vendor-sdk.aar \
   --plugin-dir path/to/existing-uts-plugin --native-src path/to/jni-cpp \
   --out path/to/harmony-audit-out --format text --fail-on high
 
-# 6. 运行自包含离线鸿蒙演示与完整单元测试套件
+# 6. 运行 Android <-> HarmonyOS NEXT 双端 UTS 插件一致性门禁（UP101-UP302，退出码 0/1/2）
+python -m aar2uts uts-parity examples/uts-dual-drift --require-harmony --out path/to/parity-out --format text
+python -m aar2uts uts-parity examples/uts-dual-clean --require-harmony --json
+
+# 7. 运行自包含离线演示与完整单元测试套件
+python -B examples/run_uts_parity_demo.py
 python -B examples/run_harmony_demo.py
 python -B -m unittest discover -s tests -v
 ```
 
 工具先使用纯 Python `.class` 解析器；`inspect` / `generate` 解析失败时会自动尝试 `PATH` 中的 JDK `javap`，不可用或仍失败则记录跳过该类的警告。`--javap` 还会请求对成功解析的类进行 javap 辅助检查。请检查警告和 `parser_engine` 字段；不同环境的检查覆盖范围可能不同。
+
+## `uni-app x` 双端 UTS 一致性门禁（`uts-parity`）
+
+完整 `UP1xx`–`UP3xx` 规则与边界说明见 [`docs/uts-parity.md`](docs/uts-parity.md)。
+
+- **`UP1xx` — `interface.uts` ↔ `app-android/index.uts` 与 `app-harmony/index.uts` 导出及契约一致性**：
+  - `UP101`（`high`）：`utssdk/interface.uts` 中声明的导出函数、类型、枚举或错误码常量（`ERR_*`）在 `app-android/index.uts` 或 `app-harmony/index.uts` 中缺失（启用 `--require-harmony` 时缺少 `app-harmony/index.uts` 同样阻断）。
+  - `UP102`（`high`）：Android 与 HarmonyOS 导出函数契约漂移（`async`/`Promise` 与同步返回值不一致、必填参数个数不一致，或缺少 `UniError`/`ERR_*` 错误码处理）。
+- **`UP2xx` — Android ↔ HarmonyOS NEXT 权限与清单对称性**：
+  - `UP201`（`high`）：`app-android/AndroidManifest.xml` 或 `app-android/config.json` 声明的敏感权限（蓝牙、相机、定位、麦克风、存储/媒体、通讯录、日历、传感器/健康、生物识别）在纯标准库 JSON5 解析的 `app-harmony/module.json5`（`requestPermissions`）中缺少对应 `ohos.permission.*` 映射，或反向缺失。
+  - `UP202`（`high`）：`module.json5` 中的 HarmonyOS `user_grant` 敏感权限缺少上架商店必填的 `reason` 或 `usedScene`（`abilities`、`when`）元数据。
+- **`UP3xx` — 双端原生二进制 ABI 与 Android 16 KB 对齐联动**：
+  - `UP301`（`high`）：复用 `aar2uts/elf_check.py` 扫描 `app-android/libs/*.aar` 与 `*.so`，标记所有 4 KB 对齐的 `arm64-v8a` / ELF64 原生库（`PT_LOAD p_align < 16384`）。
+  - `UP302`（`high`）：审计 `app-harmony/libs/*.har`（同时支持 TAR/TGZ 与 ZIP 格式并防护路径穿越与符号链接）及解包 `*.so`，校验与 Android 原生 `.so` 的 `arm64-v8a` 对等性，并标记不受支持或冗余的历史 ABI（`armeabi`、`armeabi-v7a`、`x86`、`x86_64`）。
+- **仅创建报告与自动脱敏**：支持 `--format text|json|markdown|html`（或 `--json`）；指定 `--out <new-dir>` 时以仅创建模式输出 `uts-parity-report.json`、`uts-parity-report.md` 及无脚本严格 CSP 的 `uts-parity-report.html`（`script-src 'none'`），全量自动脱敏 `<USER_HOME>` 与 `<REDACTED_SECRET>`。
 
 ## HarmonyOS NEXT NAPI 与 UTS 一致性门禁（`harmony-audit`）
 
@@ -85,7 +113,7 @@ python -B -m unittest discover -s tests -v
    - 解析 `0xCAFEBABE` 魔数、常量池（含 `Utf8`、`Class`、`NameAndType`、双槽位 `Long`/`Double`、`MethodHandle`、`InvokeDynamic`、`Module` 等）、`MethodParameters`、访问标志、`public`/`protected` 构造方法/方法/字段，以及回调/监听接口（`Listener`、`Callback`、`Observer`、`Handler`、`Delegate` 等）。
    - 将 JVM 类型描述符映射为 UTS / TypeScript 类型（`string`、`number`、`boolean`、`void`、`Array<T>`、`any`）。
 4. **16 KB ELF `PT_LOAD` 与 JNI `.dynsym` 审计（`aar2uts/elf_check.py`）**：
-   - 遍历 `jni/<abi>/*.so`（`upgrade` 与 `harmony-audit` 同时覆盖 `lib/<abi>/*.so`）的 ELF32/ELF64 程序头表，校验所有 `PT_LOAD` 段的 `p_align >= 16384` 与偏移同余 `(p_offset - p_vaddr) % p_align == 0`，并解析 `.dynsym`/`.dynstr` 中的 `JNI_OnLoad` / `Java_*` 导出符号。
+   - 遍历 `jni/<abi>/*.so`（`upgrade`、`harmony-audit` 与 `uts-parity` 同时覆盖 `lib/<abi>/*.so`）的 ELF32/ELF64 程序头表，校验所有 `PT_LOAD` 段的 `p_align >= 16384` 与偏移同余 `(p_offset - p_vaddr) % p_align == 0`，并解析 `.dynsym`/`.dynstr` 中的 `JNI_OnLoad` / `Java_*` 导出符号。
    - 当 `elf64_count == 0`（纯 Java/Kotlin AAR 或仅含 32 位 `.so`）时，诚实报告 `no_64bit_native_libs`，不虚报为“已通过 16 KB 验证”。
 
 ## `aar2uts upgrade` 升级审计流程（`aar2uts/upgrade.py`）
@@ -113,13 +141,13 @@ python -m aar2uts upgrade <old_archive> <new_archive> --out <new_dir> [--plugin-
 
 | 退出码 | 输出流 | 含义 |
 | --- | --- | --- |
-| `0` | stdout | `inspect` 通过（`pass` 或 `no_64bit_native_libs`）、`generate` 成功创建脚手架、`upgrade` 无破坏性变更、`audit-16k` 通过，或 `harmony-audit` 未发现达到 `--fail-on` 阈值的阻断项 |
-| `1` | stdout | `inspect` 发现 64 位 `.so` 未满足 16 KB 对齐或 ELF 无效；`upgrade` 发现 JVM/JNI/16 KB/Manifest 破坏性变更；`audit-16k` 发现不合规 ELF64；或 `harmony-audit` 发现阻断性 `HM1xx`/`HM2xx` 问题 |
-| `2` | stderr JSON | 参数错误、文件缺失/损坏、ELF 损坏、`--plugin-dir` 或 `--native-src` 缺失、`.aar` 缺少 `AndroidManifest.xml`、非法 ZIP 路径或 `--out` 已存在（`E_OUTPUT_EXISTS`） |
+| `0` | stdout | `inspect` 通过（`pass` 或 `no_64bit_native_libs`）、`generate` 成功创建脚手架、`upgrade` 无破坏性变更、`audit-16k` 通过、`harmony-audit` 未达到 `--fail-on` 阈值，或 `uts-parity` 未发现 `UP1xx`–`UP3xx` 漂移 |
+| `1` | stdout | `inspect` 发现 64 位 `.so` 未满足 16 KB 对齐或 ELF 无效；`upgrade` 发现 JVM/JNI/16 KB/Manifest 破坏性变更；`audit-16k` 发现不合规 ELF64；`harmony-audit` 发现阻断性 `HM1xx`/`HM2xx`；或 `uts-parity` 发现 `UP101`–`UP302` 漂移 |
+| `2` | stderr JSON | 参数错误、文件缺失/损坏、ELF 损坏、拒绝符号链接、`--plugin-dir` 或 `--native-src` 缺失、`.aar` 缺少 `AndroidManifest.xml`、非法归档路径或 `--out` 已存在（`E_OUTPUT_EXISTS`） |
 
 稳定错误码：`E_ARGUMENT`、`E_NOT_FOUND`、`E_ARCHIVE`、`E_OUTPUT_EXISTS`、`E_OUTPUT_PARENT`、`E_IO`、`E_PARSE`。完整契约见 [设计契约](docs/design/contract.md)。
 
-`generate` 即使发现原生库对齐失败，也可创建脚手架并返回 `0`。请检查返回的 `native_libs` 与 `warnings`；生成成功不表示 SDK 检查通过。如需门禁检查，请使用 `inspect`、`audit-16k`、`upgrade` 或 `harmony-audit`。
+`generate` 即使发现原生库对齐失败，也可创建脚手架并返回 `0`。请检查返回的 `native_libs` 与 `warnings`；生成成功不表示 SDK 检查通过。如需门禁检查，请使用 `inspect`、`audit-16k`、`upgrade`、`harmony-audit` 或 `uts-parity`。
 
 ## 生成的 UTS 插件目录结构（`generate`）
 
@@ -163,8 +191,8 @@ Agent 使用指引见 [SKILL.md](SKILL.md)。
 
 - **纯静态分析**：不执行 Android Gradle 构建、DevEco Studio NAPI CMake 编译、HBuilderX 打包、R8 混淆合并、JNI `RegisterNatives` 加载，也不运行模拟器或真机测试。
 - **类型推断边界**：未带 `-parameters` 编译的字节码不含参数名（默认生成 `arg0`、`arg1`...）；非原始类型的外部 Java 对象参数/返回值在 `interface.uts` 中映射为 `any`，需开发者按 SDK 文档完善。
-- **拒绝覆盖与只读保证**：`generate`、`upgrade`、`audit-16k` 与 `harmony-audit` 严格拒绝已存在的 `--out` 目标，绝不修改 `--plugin-dir` 或 `--native-src`。
-- **下游必检项**：Android 插件须在 HBuilderX 编译自定义调试基座真机验证，鸿蒙 `harmony-scaffold/` 须在 DevEco Studio + HBuilderX 编译并在 HarmonyOS NEXT 真机验证；运行 `droid-chaos` 前须替换 `chaos-regression.json` 中的宿主 App 占位符。
+- **拒绝覆盖与只读保证**：`generate`、`upgrade`、`audit-16k`、`harmony-audit` 与 `uts-parity` 严格拒绝已存在的 `--out` 目标，`uts-parity` 拒绝符号链接，绝不修改 `--plugin-dir` 或 `--native-src`。
+- **下游必检项**：Android 插件须在 HBuilderX 编译自定义调试基座真机验证，鸿蒙 `harmony-scaffold/` 与 `app-harmony/` 插件须在 DevEco Studio + HBuilderX 编译并在真机验证；运行 `droid-chaos` 前须替换 `chaos-regression.json` 中的宿主 App 占位符。
 
 ## 参与贡献与许可
 

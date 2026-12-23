@@ -1,0 +1,9 @@
+{
+  "id": "demo-ble-scanner-clean",
+  "displayName": "Demo BLE Scanner (Synthetic Dual-Platform Clean Fixture)",
+  "version": "0.1.0",
+  "description": "Purely synthetic uni-app x dual-platform UTS plugin fixture passing UP101-UP302 parity checks.",
+  "uni_modules": {
+    "dependencies": []
+  }
+}

@@ -1,0 +1,65 @@
+# aar2uts v0.5.0-preview.1 — Offline Dual-Platform UTS Parity Gate Demo Transcript
+# Generated verbatim from purely synthetic offline fixtures (examples/uts-dual-drift & examples/uts-dual-clean).
+
+$ python -m aar2uts uts-parity examples/uts-dual-drift \
+    --require-harmony --out parity-report-out --format text
+aar2uts 0.5.0-preview.1 | uni-app x Dual-Platform UTS Parity Gate (Android <-> HarmonyOS NEXT)
+Verdict:     FAIL (status=fail, exit_code=1, require_harmony=true)
+Plugin:      uts-dual-drift (layout=plugin_root, interface.uts=True, app-android=True, app-harmony=True)
+Contracts:   interface_fns=3, android_fns=3, harmony_fns=2, drifts=3
+Permissions: android=4, harmony=2, missing_harmony=2, missing_android=1, incomplete_user_grant=1
+Native ABI:  android_16k=fail (arm64=1), harmony_abi=fail (arm64=0, legacy_abis=x86)
+Summary:     total=12, blocking=12 (UP101=2, UP102=3, UP201=3, UP202=1, UP301=1, UP302=2)
+
+Findings:
+  [UP101][HIGH][harmony] utssdk/app-harmony/index.uts (ERR_PERMISSION_DENIED): Exported constant/error-code `ERR_PERMISSION_DENIED` declared in `utssdk/interface.uts` is not exported or re-exported by `app-harmony/index.uts`.
+  [UP101][HIGH][harmony] utssdk/app-harmony/index.uts (stopBleScan): Exported function `stopBleScan` declared in `utssdk/interface.uts` is missing in `app-harmony/index.uts`.
+  [UP102][HIGH][dual] utssdk/app-harmony/index.uts:6 (startBleScan): Contract drift on `startBleScan`: Android returns `async/Promise` while HarmonyOS returns `sync`.
+  [UP102][HIGH][dual] utssdk/app-harmony/index.uts:6 (startBleScan): Parameter contract drift on `startBleScan`: Android requires 1 argument(s) while HarmonyOS requires 2.
+  [UP102][HIGH][harmony] utssdk/app-harmony/index.uts:6 (startBleScan): Error-code handling drift on `startBleScan`: the sibling platform emits structured error codes / UniError failures, but `harmony` omits error-code handling.
+  [UP201][HIGH][android] utssdk/app-android/AndroidManifest.xml (ohos.permission.MICROPHONE): Permission asymmetry (Microphone): HarmonyOS declares ohos.permission.MICROPHONE, but Android `AndroidManifest.xml` / `config.json` lacks a mapped permission (android.permission.RECORD_AUDIO).
+  [UP201][HIGH][harmony] utssdk/app-harmony/module.json5 (android.permission.ACCESS_FINE_LOCATION): Permission asymmetry (Location): Android declares android.permission.ACCESS_FINE_LOCATION, but HarmonyOS `module.json5` lacks a mapped permission (ohos.permission.APPROXIMATELY_LOCATION, ohos.permission.LOCATION).
+  [UP201][HIGH][harmony] utssdk/app-harmony/module.json5 (android.permission.CAMERA): Permission asymmetry (Camera): Android declares android.permission.CAMERA, but HarmonyOS `module.json5` lacks a mapped permission (ohos.permission.CAMERA).
+  [UP202][HIGH][harmony] utssdk/app-harmony/module.json5 (ohos.permission.ACCESS_BLUETOOTH): HarmonyOS `user_grant` permission `ohos.permission.ACCESS_BLUETOOTH` is missing store-mandatory metadata: reason, usedScene.
+  [UP301][HIGH][android] utssdk/app-android/libs/ble-scanner-legacy.aar!/jni/arm64-v8a/libble_scanner.so (arm64-v8a/libble_scanner.so): Android 64-bit native library `jni/arm64-v8a/libble_scanner.so` in `utssdk/app-android/libs/ble-scanner-legacy.aar` fails 16 KB page alignment (min PT_LOAD p_align=0x1000, required >= 0x4000).
+  [UP302][HIGH][harmony] utssdk/app-harmony/libs (arm64-v8a): HarmonyOS native libs contain 1 `.so` file(s) but zero valid `arm64-v8a` binaries.
+  [UP302][HIGH][harmony] utssdk/app-harmony/libs/ble-scanner-legacy.har!/package/libs/x86/libble_scanner.so (x86/libble_scanner.so): Unsupported or bloated legacy ABI `x86` (`detected=x86`) bundled in HarmonyOS native libs (`utssdk/app-harmony/libs/ble-scanner-legacy.har!/package/libs/x86/libble_scanner.so`).
+
+Reports Emitted (3 files):
+  - uts-parity-report.json
+  - uts-parity-report.md
+  - uts-parity-report.html
+
+Boundary: Offline static parity gate only (Python 3.11+ stdlib); compile in HBuilderX + DevEco Studio and verify on physical Android and HarmonyOS NEXT devices.
+[exit_code=1]
+
+==============================================================================
+
+$ python -m aar2uts uts-parity examples/uts-dual-clean --require-harmony
+aar2uts 0.5.0-preview.1 | uni-app x Dual-Platform UTS Parity Gate (Android <-> HarmonyOS NEXT)
+Verdict:     PASS (status=pass, exit_code=0, require_harmony=true)
+Plugin:      uts-dual-clean (layout=plugin_root, interface.uts=True, app-android=True, app-harmony=True)
+Contracts:   interface_fns=3, android_fns=3, harmony_fns=3, drifts=0
+Permissions: android=3, harmony=2, missing_harmony=0, missing_android=0, incomplete_user_grant=0
+Native ABI:  android_16k=pass (arm64=1), harmony_abi=pass (arm64=1, legacy_abis=none)
+Summary:     total=0, blocking=0 (UP101=0, UP102=0, UP201=0, UP202=0, UP301=0, UP302=0)
+
+Findings: none (0 UP1xx/UP2xx/UP3xx dual-platform parity issues detected).
+
+Boundary: Offline static parity gate only (Python 3.11+ stdlib); compile in HBuilderX + DevEco Studio and verify on physical Android and HarmonyOS NEXT devices.
+[exit_code=0]
+
+==============================================================================
+
+$ python -m aar2uts uts-parity examples/uts-dual-drift --out parity-report-out
+{
+  "schema_version": 1,
+  "tool": "aar2uts",
+  "status": "error",
+  "error": {
+    "code": "E_OUTPUT_EXISTS",
+    "message": "Refusing to overwrite existing output path: <DEMO_TMP>/parity-report-out",
+    "path": "<DEMO_TMP>/parity-report-out"
+  }
+}
+[exit_code=2]

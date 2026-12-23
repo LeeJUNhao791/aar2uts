@@ -1,0 +1,25 @@
+{
+  // Synthetic HarmonyOS NEXT module.json5 fixture with full permission parity & store metadata
+  "module": {
+    "name": "ble_scanner_clean",
+    "type": "har",
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.ACCESS_BLUETOOTH",
+        "reason": "$string:reason_bluetooth_scan",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse",
+        },
+      },
+      {
+        "name": "ohos.permission.CAMERA",
+        "reason": "$string:reason_camera_qr",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse",
+        },
+      },
+    ],
+  },
+}

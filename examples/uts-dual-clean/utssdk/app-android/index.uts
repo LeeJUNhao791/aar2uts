@@ -1,0 +1,19 @@
+import { ERR_PERMISSION_DENIED, ScanDevice, ScanOptions } from '../interface.uts'
+
+export { ERR_PERMISSION_DENIED }
+
+export async function startBleScan(options: ScanOptions): Promise<ScanDevice[]> {
+  if (options.timeoutMs <= 0) {
+    throw new UniError('demo-ble-scanner-clean', ERR_PERMISSION_DENIED, 'invalid timeout or permission denied')
+  }
+  const device: ScanDevice = { id: 'AA:BB:CC:DD:EE:01', rssi: -55 }
+  return [device]
+}
+
+export function stopBleScan(): void {
+  // Android stop scan stub (synthetic fixture)
+}
+
+export async function getAdapterState(): Promise<string> {
+  return 'poweredOn'
+}
