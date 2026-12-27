@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-contained offline demo for `aar2uts uts-parity` (v0.5.0-preview.1).
+"""Self-contained offline demo for `aar2uts uts-parity` (v0.5.0).
 
 Executes the real `python -B -m aar2uts uts-parity` CLI against the bundled
 purely synthetic dual-platform uni-app x UTS plugin fixtures across:

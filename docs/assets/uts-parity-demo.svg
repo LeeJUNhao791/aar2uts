@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="980" height="530" viewBox="0 0 980 530" role="img" aria-labelledby="title desc">
-  <title id="title">aar2uts v0.5.0-preview.1: uni-app x Dual-Platform UTS Parity Gate (Android &lt;-&gt; HarmonyOS NEXT)</title>
+  <title id="title">aar2uts v0.5.0: uni-app x Dual-Platform UTS Parity Gate (Android &lt;-&gt; HarmonyOS NEXT)</title>
   <desc id="desc">Offline Python 3.11+ standard-library pipeline gating uni-app x dual-platform UTS plugins across interface.uts, app-android/ (Kotlin/UTS + 16 KB ELF64 .aar), and app-harmony/ (ArkTS/UTS + module.json5 + .har/.so) with rule families UP101-UP302, mandatory redaction, strict 0/1/2 exit codes, and create-only JSON/MD/HTML reports.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -20,7 +20,7 @@
 
   <!-- Header -->
   <text x="32" y="40" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="22.5" font-weight="700" fill="#102a43">aar2uts uts-parity | Android &lt;-&gt; HarmonyOS NEXT Dual-Platform UTS Gate</text>
-  <text x="32" y="64" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#486581">v0.5.0-preview.1 · Pure Python 3.11+ Stdlib · 100% Offline · Symlink-Safe Read-Only · Auto-Redacted · Exit 0/1/2</text>
+  <text x="32" y="64" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#486581">v0.5.0 · Pure Python 3.11+ Stdlib · 100% Offline · Symlink-Safe Read-Only · Auto-Redacted · Exit 0/1/2</text>
 
   <!-- Column 1: Dual-Platform Plugin Layout -->
   <g transform="translate(32 90)">

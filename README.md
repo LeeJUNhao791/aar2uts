@@ -3,14 +3,14 @@
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 [![CI](https://github.com/LeeJUNhao791/aar2uts/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeJUNhao791/aar2uts/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/LeeJUNhao791/aar2uts?include_prereleases)](https://github.com/LeeJUNhao791/aar2uts/releases)
+[![Release](https://img.shields.io/github/v/release/LeeJUNhao791/aar2uts)](https://github.com/LeeJUNhao791/aar2uts/releases/latest)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`), audit HarmonyOS NEXT NAPI & ArkTS migration (`aar2uts harmony-audit`), and gate **dual-platform `uni-app x` UTS parity across Android ↔ HarmonyOS NEXT (`aar2uts uts-parity`)** — using only Python 3.11+ standard library modules.
 
-Current source preview: **v0.5.0-preview.1**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the source version.
+Current stable release: **v0.5.0**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the version.
 
-### Dual-Platform `uni-app x` UTS Parity Gate (`v0.5.0-preview.1`)
+### Dual-Platform `uni-app x` UTS Parity Gate (`v0.5.0`)
 
 ![aar2uts uts-parity 15-second offline terminal demo showing UP101-UP302 drift findings, clean PASS exit 0, and create-only refusal exit 2](docs/assets/uts-parity-demo.gif)
 
@@ -168,7 +168,7 @@ Optional [`--thread-safe-callbacks`](docs/thread-safe-callbacks.md) creates a un
             └── <copied-archive>.aar
 ```
 
-For detected callback/listener interfaces and registration methods, `utssdk/app-android/index.uts` embeds `@UTSJS.keepAlive` and an `activeSubscriptionId` staleness guard (`const subscriptionId = ++activeSubscriptionId` and `if (subscriptionId !== activeSubscriptionId) return`, inspired by [uniapp-uts-sdk-starter](https://github.com/LeeJUNhao791/uniapp-uts-sdk-starter)).
+For detected callback/listener interfaces and registration methods, `utssdk/app-android/index.uts` embeds `@UTSJS.keepAlive` and an `activeSubscriptionId` staleness guard (`const subscriptionId = ++activeSubscriptionId` and `if (subscriptionId !== activeSubscriptionId) return`, coordinated with [uniapp-uts-sdk-starter v0.3.0](https://github.com/LeeJUNhao791/uniapp-uts-sdk-starter)).
 
 ## Optional read-only MCP adapter
 

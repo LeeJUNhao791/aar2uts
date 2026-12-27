@@ -3,14 +3,14 @@
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 [![CI](https://github.com/LeeJUNhao791/aar2uts/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeJUNhao791/aar2uts/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/LeeJUNhao791/aar2uts?include_prereleases)](https://github.com/LeeJUNhao791/aar2uts/releases)
+[![Release](https://img.shields.io/github/v/release/LeeJUNhao791/aar2uts)](https://github.com/LeeJUNhao791/aar2uts/releases/latest)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 仅使用 Python 3.11+ 标准库静态分析 Android `.aar` / `.jar` 归档、生成 uni-app UTS Android 插件脚手架、执行四维 SDK 升级兼容性审计（`aar2uts upgrade`）、审计 HarmonyOS NEXT NAPI 与 ArkTS 迁移（`aar2uts harmony-audit`），并运行 **`uni-app x` 双端 UTS 一致性门禁（Android ↔ HarmonyOS NEXT，`aar2uts uts-parity`）**。
 
-当前源码预览版为 **v0.5.0-preview.1**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前源码版本。
+当前稳定发布版本为 **v0.5.0**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前版本。
 
-### `uni-app x` 双端 UTS 一致性门禁（`v0.5.0-preview.1`）
+### `uni-app x` 双端 UTS 一致性门禁（`v0.5.0`）
 
 ![aar2uts uts-parity 15 秒离线终端演示：展示 UP101-UP302 漂移检出、clean 通过退出 0 与防覆盖退出 2](docs/assets/uts-parity-demo.gif)
 
@@ -168,7 +168,7 @@ python -m aar2uts upgrade <old_archive> <new_archive> --out <new_dir> [--plugin-
             └── <copied-archive>.aar
 ```
 
-针对识别到的回调/监听接口与注册方法，`utssdk/app-android/index.uts` 会生成 `@UTSJS.keepAlive` 标注与 `activeSubscriptionId` 过期订阅防护（`const subscriptionId = ++activeSubscriptionId` 与 `if (subscriptionId !== activeSubscriptionId) return`，参考 [uniapp-uts-sdk-starter](https://github.com/LeeJUNhao791/uniapp-uts-sdk-starter)）。
+针对识别到的回调/监听接口与注册方法，`utssdk/app-android/index.uts` 会生成 `@UTSJS.keepAlive` 标注与 `activeSubscriptionId` 过期订阅防护（`const subscriptionId = ++activeSubscriptionId` 与 `if (subscriptionId !== activeSubscriptionId) return`，与 [uniapp-uts-sdk-starter v0.3.0](https://github.com/LeeJUNhao791/uniapp-uts-sdk-starter) 协同对齐）。
 
 ## 可选只读 MCP 适配器
 

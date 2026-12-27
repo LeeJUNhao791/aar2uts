@@ -2,6 +2,20 @@
 
 Dates are recorded in UTC.
 
+## [v0.5.0](https://github.com/LeeJUNhao791/aar2uts/releases/tag/v0.5.0) - 2026-12-27
+
+- Promote `aar2uts` from `v0.5.0-preview.1` to its first stable SemVer release (`__version__ = "0.5.0"`), coordinated with [`uniapp-uts-sdk-starter v0.3.0`](https://github.com/LeeJUNhao791/uniapp-uts-sdk-starter/releases/tag/v0.3.0).
+- Consolidate all six 100% offline, Python 3.11+ standard-library static analysis and scaffold commands under the stable 3-state CLI exit contract (`0` pass, `1` blocking compliance/parity/compatibility failure, `2` unable/invalid input/symlink refusal/`E_OUTPUT_EXISTS`):
+  - `inspect`: ZIP/AXML/JVM `.class` bytecode & callback inspection plus ELF64 16 KB `PT_LOAD` page alignment (`no_64bit_native_libs` reported honestly when `elf64_count == 0`).
+  - `generate`: Create-only `uni_modules` Android UTS scaffold embedding `@UTSJS.keepAlive` and `activeSubscriptionId` staleness guards, plus opt-in `--thread-safe-callbacks` (uni-app Vue 3 Android / HBuilderX 5.07 single-method void/String interfaces).
+  - `upgrade`: 4-dimensional SDK upgrade compatibility audit (`page_size_16kb`, `native_jni`, `jvm_api`, `manifest`), PageGuard native-byte SHA-256 advisories, strictly read-only `uts-migration.patch`, and `droid-chaos` Scenario v1 draft.
+  - `audit-16k`: Absolute current-state plugin AAR ELF64 16 KB audit with archive/native SHA-256 attribution and deterministic JSON nesting depth guard (`_MAX_JSON_DEPTH = 256`).
+  - `harmony-audit`: HarmonyOS NEXT ArkTS/UTS (`HM101`–`HM103`) & JNI → Node-API (`HM201`–`HM203`) parity gate, create-only `harmony-scaffold/` (`HM3xx`), and mandatory `<USER_HOME>` / `<REDACTED_SECRET>` redaction.
+  - `uts-parity`: Dual-platform `uni-app x` Android ↔ HarmonyOS NEXT UTS parity gate (`UP101`–`UP302`: export/contract parity, Android/HarmonyOS permission & `user_grant` metadata symmetry, Android 16 KB ELF64 & HarmonyOS `.har`/`.so` `arm64-v8a` ABI linkage) with symlink refusal and create-only JSON/MD/CSP-HTML reports.
+- Keep the optional decoupled read-only MCP stdio adapter (`server.py`, `mcp==2.3.0`) exposing `aar2uts_inspect`, `aar2uts_upgrade_audit`, and `aar2uts_harmony_audit` with zero file writes.
+- Update bilingual documentation (`README.md` / `README.zh-CN.md` stable release badges and coordinated cross-links), `SECURITY.md` (`0.5.x` support and `uts-parity` scope), version regression tests, and `docs/assets/uts-parity-transcript.txt` / `docs/assets/uts-parity-demo.svg`.
+- **Honest scope boundary**: Purely static offline analysis and review-only scaffolds/patches; does not replace HBuilderX / DevEco Studio / Gradle compilation or physical Android and HarmonyOS NEXT device validation.
+
 ## v0.5.0-preview.1 - 2026-12-23
 
 - Add `aar2uts uts-parity <plugin-dir> [--format text|json|markdown|html] [--json] [--out <new-dir>] [--require-harmony]` (`aar2uts/uts_parity.py`) — a 100% offline, Python 3.11+ standard-library **dual-platform `uni-app x` UTS parity gate** across Android (`app-android/`, Kotlin/UTS + 16 KB `.aar`) and HarmonyOS NEXT (`app-harmony/`, ArkTS/UTS + `module.json5` + `.har`/`.so`) with strict 3-state exits (`0` pass, `1` parity/compliance fail, `2` unable/invalid dir/symlink refusal/existing `--out`):
