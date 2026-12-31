@@ -1,0 +1,21 @@
+import { BridgeInfo } from '../interface.uts'
+
+export function readDeviceSnapshot(): BridgeInfo {
+  const imei = telephony.getImei()
+  const oaid = deviceIdHelper.getOAID()
+  const aid = Settings.Secure.ANDROID_ID
+  return {
+    deviceTag: imei + ":" + oaid + ":" + aid,
+    payload: "synthetic-placeholder"
+  }
+}
+
+export function readSandboxFile(userPath: string): string {
+  const f = new File(userPath)
+  return f.readText()
+}
+
+export function invokePluginClass(className: string): string {
+  const cls = Class.forName(className)
+  return cls.toString()
+}

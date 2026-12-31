@@ -2,6 +2,17 @@
 
 Dates are recorded in UTC.
 
+## [v0.6.0](https://github.com/LeeJUNhao791/aar2uts/releases/tag/v0.6.0) - 2026-12-31
+
+- Add `aar2uts bridge-audit <project-or-plugin-dir> [--format text|json|markdown|html] [--out <new-dir>]` (`aar2uts/bridge_audit.py`) — a 100% offline, Python 3.11+ standard-library **static security & compliance gate** for Android WebView `JavascriptInterface`, DeepLink / `intent://` redirection, and `uni-app` H5↔UTS native bridges with strict 3-state exits (`0` pass, `1` blocked findings, `2` error / invalid input / symlink refusal / existing `--out`):
+  - **`BR1xx` (WebView & `@JavascriptInterface` Bridge Hardening)**: flags `setAllowFileAccessFromFileURLs(true)`, `setAllowUniversalAccessFromFileURLs(true)`, `MIXED_CONTENT_ALWAYS_ALLOW`, and `onReceivedSslError` calling `handler.proceed()` (`BR101`), plus unguarded `@JavascriptInterface` exposure touching `Runtime.exec`, `ProcessBuilder`, `File`, `FileInputStream`, `ContentResolver`, `ClipboardManager`, or `SharedPreferences` (`BR102`).
+  - **`BR2xx` (Intent Redirection & DeepLink / Component Hijacking)**: flags `Intent.parseUri(..., URI_INTENT_SCHEME)` or incoming `getParcelableExtra` flowing to `startActivity`/`startService`/`sendBroadcast` without clearing `component`/`selector` or verifying `resolveActivity` allowlists (`BR201`), plus `AndroidManifest.xml` HTTP/HTTPS `<data android:scheme=...>` missing `android:autoVerify="true"` or exported `<activity>`/`<receiver>`/`<service>` lacking `android:permission` (`BR202`).
+  - **`BR3xx` (`uni-app` H5↔UTS Data Exposure, Path Traversal & Config Compliance)**: flags unguarded IMEI/OAID/MAC/ANDROID_ID/contacts/clipboard reads, unvalidated file path arguments vulnerable to `../` traversal, and allowlist-less dynamic reflection (`Class.forName`/`loadClass`/`getDeclaredMethod`) (`BR301`), plus unjustified over-broad permissions (`MANAGE_EXTERNAL_STORAGE`, `READ_PHONE_STATE`, `REQUEST_INSTALL_PACKAGES`, etc.) or `usesCleartextTraffic="true"` in `config.json` / `AndroidManifest.xml` (`BR302`).
+- Extend `aar2uts/classfile.py` with `inspect_class_bridge_surface()` (strictly backward-compatible) to scan bundled `.aar`/`.jar` bytecode for `RuntimeVisibleAnnotations` / `RuntimeInvisibleAnnotations` `@JavascriptInterface` exposure and exact `iconst_1`/`iconst_0` WebSettings/SslErrorHandler invocations.
+- Enforce strictly read-only scanning with symlink refusal, automatic `<USER_HOME>` and `<REDACTED_SECRET>` redaction, HTML escaping, zero-script CSP (`script-src 'none'`), and create-only `--out` emitting `report.json`, `report.md`, `report.html` (with inline pure-SVG Bridge Attack Surface card), and standalone `bridge-audit.svg`.
+- Add bundled synthetic offline fixtures (`examples/leaky-uts-bridge` using `.invalid` domains and triggering `BR101`–`BR302`, `examples/hardened-uts-bridge` passing exit `0`), reproducible demo script (`examples/run_bridge_audit_demo.py` with pure-stdlib animated GIF/SVG/transcript renderer), and comprehensive tests (`tests/test_bridge_audit.py`).
+- Bump version to `0.6.0` across package metadata and regression tests.
+
 ## [v0.5.0](https://github.com/LeeJUNhao791/aar2uts/releases/tag/v0.5.0) - 2026-12-27
 
 - Promote `aar2uts` from `v0.5.0-preview.1` to its first stable SemVer release (`__version__ = "0.5.0"`), coordinated with [`uniapp-uts-sdk-starter v0.3.0`](https://github.com/LeeJUNhao791/uniapp-uts-sdk-starter/releases/tag/v0.3.0).

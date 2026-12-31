@@ -399,3 +399,86 @@ def build_aar_bytes(
         for entry_path, entry_bytes in (extra_entries or {}).items():
             zf.writestr(entry_path, entry_bytes)
     return buf.getvalue()
+
+
+def build_bridge_class_bytes(
+    internal_name: str,
+    *,
+    method_name: str = "invokeNative",
+    method_descriptor: str = "(Ljava/lang/String;)Ljava/lang/String;",
+    annotations: list[str] | None = None,
+    extra_class_refs: list[str] | None = None,
+    invoke_target: tuple[str, str, str, int | None] | None = None,
+    major_version: int = 52,
+) -> bytes:
+    """Build a synthetic JVM .class with optional method annotations, class refs, and invokevirtual bytecode."""
+    cp_entries: list[bytes] = []
+    utf8_cache: dict[str, int] = {}
+    class_cache: dict[str, int] = {}
+
+    def add_utf8(val: str) -> int:
+        if val in utf8_cache:
+            return utf8_cache[val]
+        raw = _encode_mutf8(val)
+        cp_entries.append(struct.pack(">BH", 1, len(raw)) + raw)
+        idx = len(cp_entries)
+        utf8_cache[val] = idx
+        return idx
+
+    def add_class(internal: str) -> int:
+        if internal in class_cache:
+            return class_cache[internal]
+        name_idx = add_utf8(internal)
+        cp_entries.append(struct.pack(">BH", 7, name_idx))
+        idx = len(cp_entries)
+        class_cache[internal] = idx
+        return idx
+
+    this_idx = add_class(internal_name)
+    super_idx = add_class("java/lang/Object")
+    for ref in extra_class_refs or []:
+        add_class(ref)
+
+    m_name_idx = add_utf8(method_name)
+    m_desc_idx = add_utf8(method_descriptor)
+    attrs: list[tuple[int, bytes]] = []
+
+    if annotations:
+        rv_idx = add_utf8("RuntimeVisibleAnnotations")
+        ann_buf = bytearray(struct.pack(">H", len(annotations)))
+        for ann_desc in annotations:
+            ann_buf.extend(struct.pack(">HH", add_utf8(ann_desc), 0))
+        attrs.append((rv_idx, bytes(ann_buf)))
+
+    if invoke_target is not None:
+        owner, ref_name, ref_desc, const_arg = invoke_target
+        owner_idx = add_class(owner)
+        ref_name_idx = add_utf8(ref_name)
+        ref_desc_idx = add_utf8(ref_desc)
+        cp_entries.append(struct.pack(">BHH", 12, ref_name_idx, ref_desc_idx))
+        nat_idx = len(cp_entries)
+        cp_entries.append(struct.pack(">BHH", 10, owner_idx, nat_idx))
+        mref_idx = len(cp_entries)
+        bc = bytearray()
+        if const_arg == 0:
+            bc.append(0x03)  # iconst_0
+        elif const_arg == 1:
+            bc.append(0x04)  # iconst_1
+        elif const_arg is not None and -128 <= const_arg <= 127:
+            bc.extend(struct.pack(">Bb", 0x10, const_arg))
+        bc.extend(struct.pack(">BH", 0xB6, mref_idx))
+        bc.append(0xB1)  # return
+        code_idx = add_utf8("Code")
+        code_bytes = struct.pack(">HHI", 2, 2, len(bc)) + bytes(bc) + struct.pack(">HH", 0, 0)
+        attrs.append((code_idx, code_bytes))
+
+    out = bytearray(struct.pack(">IHHH", 0xCAFEBABE, 0, major_version, len(cp_entries) + 1))
+    for entry in cp_entries:
+        out.extend(entry)
+    out.extend(struct.pack(">HHHH", ACC_PUBLIC | 0x0020, this_idx, super_idx, 0))
+    out.extend(struct.pack(">HH", 0, 1))  # 0 fields, 1 method
+    out.extend(struct.pack(">HHHH", ACC_PUBLIC, m_name_idx, m_desc_idx, len(attrs)))
+    for attr_name_idx, attr_data in attrs:
+        out.extend(struct.pack(">HI", attr_name_idx, len(attr_data)) + attr_data)
+    out.extend(struct.pack(">H", 0))  # 0 class attrs
+    return bytes(out)

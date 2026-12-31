@@ -1,0 +1,8 @@
+export interface BridgeInfo {
+  deviceTag: string
+  payload: string
+}
+
+export declare function readDeviceSnapshot(): BridgeInfo
+export declare function readSandboxFile(userPath: string): string
+export declare function invokePluginClass(className: string): string

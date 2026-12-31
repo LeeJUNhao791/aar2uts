@@ -1,12 +1,12 @@
 ---
 name: aar2uts
-description: Inspect an Android .aar or .jar archive, scaffold a uni-app UTS Android plugin with @UTSJS.keepAlive and subscription-ID staleness guards, run a 4-dimensional SDK upgrade audit (16 KB ELF64, JNI symbols, JVM API, Manifest), run the HarmonyOS NEXT NAPI & UTS parity gate (HM1xx-HM3xx), or gate dual-platform Android <-> HarmonyOS NEXT UTS plugin parity (UP1xx-UP3xx).
+description: Inspect an Android .aar or .jar archive, scaffold a uni-app UTS Android plugin with @UTSJS.keepAlive and subscription-ID staleness guards, run a 4-dimensional SDK upgrade audit (16 KB ELF64, JNI symbols, JVM API, Manifest), run the HarmonyOS NEXT NAPI & UTS parity gate (HM1xx-HM3xx), gate dual-platform Android <-> HarmonyOS NEXT UTS plugin parity (UP1xx-UP3xx), or audit Android WebView, DeepLink, and uni-app H5<->UTS bridges (BR101-BR302).
 license: MIT
 ---
 
 # aar2uts
 
-Use this tool when auditing an Android `.aar`/`.jar` SDK before integrating it into a uni-app UTS Android plugin, generating an initial `uni_modules` UTS scaffold, auditing an SDK version upgrade (`old_archive -> new_archive`), or gating HarmonyOS NEXT ArkTS/UTS + Node-API migration parity (`harmony-audit`).
+Use this tool when auditing an Android `.aar`/`.jar` SDK before integrating it into a uni-app UTS Android plugin, generating an initial `uni_modules` UTS scaffold, auditing an SDK version upgrade (`old_archive -> new_archive`), gating HarmonyOS NEXT ArkTS/UTS + Node-API migration parity (`harmony-audit`), gating dual-platform UTS parity (`uts-parity`), or running the offline bridge security & compliance gate (`bridge-audit`).
 
 ## CLI Usage
 
@@ -19,13 +19,18 @@ python -m aar2uts upgrade path/to/old-sdk.aar path/to/new-sdk.aar --out path/to/
 python -m aar2uts audit-16k path/to/existing-uts-plugin --json
 python -m aar2uts harmony-audit path/to/sdk.aar [--plugin-dir path/to/existing-uts-plugin] [--native-src path/to/jni-cpp] [--out path/to/new-harmony-out] [--format text|json] [--fail-on high|medium|low]
 python -m aar2uts uts-parity path/to/existing-uts-plugin [--format text|json|markdown|html] [--json] [--out path/to/new-parity-out] [--require-harmony]
+python -m aar2uts bridge-audit path/to/project-or-plugin [--format text|json|markdown|html] [--out path/to/new-bridge-out]
 ```
 
 ### Exit Codes
 
-- `0`: `inspect` passed (or found 0 64-bit `.so` files, reported as `no_64bit_native_libs`), `generate` created the new scaffold, `upgrade` found no breaking changes, `audit-16k` passed, `harmony-audit` found zero blocking `HM1xx`/`HM2xx` findings at or above `--fail-on`, or `uts-parity` found zero `UP1xx`–`UP3xx` parity/compliance issues.
-- `1`: `inspect` found one or more 64-bit native `.so` libraries failing `PT_LOAD` `p_align >= 16384` (or invalid ELF data), `upgrade` detected breaking JVM/JNI/16 KB/manifest changes, `audit-16k` detected a failing ELF64 library, `harmony-audit` detected blocking `HM1xx`/`HM2xx` findings, or `uts-parity` detected `UP101`–`UP302` dual-platform drift.
+- `0`: `inspect` passed (or found 0 64-bit `.so` files, reported as `no_64bit_native_libs`), `generate` created the new scaffold, `upgrade` found no breaking changes, `audit-16k` passed, `harmony-audit` found zero blocking `HM1xx`/`HM2xx` findings at or above `--fail-on`, `uts-parity` found zero `UP1xx`–`UP3xx` parity/compliance issues, or `bridge-audit` found zero `BR101`–`BR302` bridge security findings.
+- `1`: `inspect` found one or more 64-bit native `.so` libraries failing `PT_LOAD` `p_align >= 16384` (or invalid ELF data), `upgrade` detected breaking JVM/JNI/16 KB/manifest changes, `audit-16k` detected a failing ELF64 library, `harmony-audit` detected blocking `HM1xx`/`HM2xx` findings, `uts-parity` detected `UP101`–`UP302` dual-platform drift, or `bridge-audit` detected blocking `BR101`–`BR302` findings.
 - `2`: Invalid CLI arguments, missing/corrupt archive, invalid ELF, unsafe ZIP/TAR entry path, symlink refusal, missing `--plugin-dir` or `--native-src`, or `--out` already exists (`E_OUTPUT_EXISTS`).
+
+### `bridge-audit` Output Bundle (`--out <new_dir>`)
+
+- `report.json` / `report.md` / zero-script CSP `report.html` (`script-src 'none'`, inline pure-SVG Bridge Attack Surface card) / `bridge-audit.svg`: Auto-redacted (`<USER_HOME>`, `<REDACTED_SECRET>`) static security audit covering `BR101` (WebView/SSL), `BR102` (`@JavascriptInterface` source + `.aar`/`.jar` bytecode), `BR201` (Intent redirection), `BR202` (DeepLink/exported component hijacking), `BR301` (`uni-app` H5↔UTS sensitive data/path traversal/reflection), and `BR302` (over-broad permissions/cleartext traffic).
 
 ### `harmony-audit` Output Bundle (`--out <new_dir>`)
 

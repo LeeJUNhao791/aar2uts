@@ -1,7 +1,8 @@
 """aar2uts: Pure-Python Android AAR/JAR inspector and uni-app UTS plugin scaffold generator."""
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
+from .bridge_audit import audit_bridge_security, run_bridge_audit_to_dir
 from .errors import (
     E_ARCHIVE,
     E_ARGUMENT,
@@ -36,4 +37,6 @@ __all__ = [
     "run_harmony_audit_to_dir",
     "audit_uts_parity",
     "run_uts_parity_to_dir",
+    "audit_bridge_security",
+    "run_bridge_audit_to_dir",
 ]

@@ -1,0 +1,10 @@
+{
+  "id": "demo-hardened-uts-bridge",
+  "displayName": "Hardened UTS Bridge (Synthetic Clean Fixture)",
+  "version": "1.0.0",
+  "description": "Synthetic offline hardened Android/UTS hybrid fixture passing aar2uts bridge-audit with exit 0.",
+  "uni_modules": {
+    "dependencies": [],
+    "encrypt": []
+  }
+}

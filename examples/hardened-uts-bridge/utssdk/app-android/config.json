@@ -1,0 +1,7 @@
+{
+  "minSdkVersion": 24,
+  "usesCleartextTraffic": false,
+  "permissions": [
+    "android.permission.INTERNET"
+  ]
+}

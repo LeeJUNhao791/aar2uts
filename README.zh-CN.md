@@ -6,11 +6,15 @@
 [![Release](https://img.shields.io/github/v/release/LeeJUNhao791/aar2uts)](https://github.com/LeeJUNhao791/aar2uts/releases/latest)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-仅使用 Python 3.11+ 标准库静态分析 Android `.aar` / `.jar` 归档、生成 uni-app UTS Android 插件脚手架、执行四维 SDK 升级兼容性审计（`aar2uts upgrade`）、审计 HarmonyOS NEXT NAPI 与 ArkTS 迁移（`aar2uts harmony-audit`），并运行 **`uni-app x` 双端 UTS 一致性门禁（Android ↔ HarmonyOS NEXT，`aar2uts uts-parity`）**。
+仅使用 Python 3.11+ 标准库静态分析 Android `.aar` / `.jar` 归档、生成 uni-app UTS Android 插件脚手架、执行四维 SDK 升级兼容性审计（`aar2uts upgrade`）、审计 HarmonyOS NEXT NAPI 与 ArkTS 迁移（`aar2uts harmony-audit`）、运行 **`uni-app x` 双端 UTS 一致性门禁（Android ↔ HarmonyOS NEXT，`aar2uts uts-parity`）**，以及执行 **Android WebView / DeepLink / H5↔UTS 桥接安全门禁（`aar2uts bridge-audit`）**。
 
-当前稳定发布版本为 **v0.5.0**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前版本。
+当前稳定发布版本为 **v0.6.0**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前版本。
 
-### `uni-app x` 双端 UTS 一致性门禁（`v0.5.0`）
+### Android WebView、DeepLink 与 H5↔UTS 桥接安全门禁（`v0.6.0`）
+
+> **仅做离线静态桥接安全门禁**：`bridge-audit` 100% 离线运行于 Python 3.11+ 标准库，对 `<project-or-plugin-dir>` 严格只读并拒绝符号链接，自动脱敏本机路径（`<USER_HOME>`）与密钥前缀（`<REDACTED_SECRET>`），并以仅创建模式输出 `report.json`、`report.md`、无脚本严格 CSP 的 `report.html`（含内联纯 SVG 桥接攻击面卡片）及独立的 `bridge-audit.svg`。静态检查不能替代动态渗透测试与 Android 真机验证。可运行 `python -B examples/run_bridge_audit_demo.py` 复现合成演示（`examples/leaky-uts-bridge` 与 `examples/hardened-uts-bridge`；加 `--write-assets` 可生成 `docs/assets/bridge-audit-demo.{gif,svg}` 与 `docs/assets/bridge-audit-transcript.txt`）。
+
+### `uni-app x` 双端 UTS 一致性门禁（`uts-parity`）
 
 ![aar2uts uts-parity 15 秒离线终端演示：展示 UP101-UP302 漂移检出、clean 通过退出 0 与防覆盖退出 2](docs/assets/uts-parity-demo.gif)
 
@@ -61,13 +65,31 @@ python -m aar2uts harmony-audit path/to/vendor-sdk.aar \
 python -m aar2uts uts-parity examples/uts-dual-drift --require-harmony --out path/to/parity-out --format text
 python -m aar2uts uts-parity examples/uts-dual-clean --require-harmony --json
 
-# 7. 运行自包含离线演示与完整单元测试套件
+# 7. 审计 Android WebView、DeepLink 与 H5<->UTS 桥接安全（BR101-BR302，退出码 0/1/2）
+python -m aar2uts bridge-audit examples/leaky-uts-bridge --out path/to/bridge-out --format text
+python -m aar2uts bridge-audit examples/hardened-uts-bridge --format json
+
+# 8. 运行自包含离线演示与完整单元测试套件
+python -B examples/run_bridge_audit_demo.py
 python -B examples/run_uts_parity_demo.py
 python -B examples/run_harmony_demo.py
 python -B -m unittest discover -s tests -v
 ```
 
 工具先使用纯 Python `.class` 解析器；`inspect` / `generate` 解析失败时会自动尝试 `PATH` 中的 JDK `javap`，不可用或仍失败则记录跳过该类的警告。`--javap` 还会请求对成功解析的类进行 javap 辅助检查。请检查警告和 `parser_engine` 字段；不同环境的检查覆盖范围可能不同。
+
+## Android WebView、DeepLink 与 H5↔UTS 桥接安全门禁（`bridge-audit`）
+
+- **`BR1xx` — WebView 与 `@JavascriptInterface` 桥接加固**：
+  - `BR101`（`high`）：检测 Kotlin/Java/UTS 源码及随包 `.aar`/`.jar` 字节码（精确识别 `iconst_1`/`iconst_0`）中的 `setAllowFileAccessFromFileURLs(true)`、`setAllowUniversalAccessFromFileURLs(true)`、`MIXED_CONTENT_ALWAYS_ALLOW` 与 `onReceivedSslError` 调用 `handler.proceed()`。
+  - `BR102`（`high`）：检测未做 origin/白名单校验且触达 `Runtime.exec`、`ProcessBuilder`、`File`、`FileInputStream`、`ContentResolver`、`ClipboardManager` 或 `SharedPreferences` 的 `@JavascriptInterface` 方法，以及经 `aar2uts/classfile.py` 检出的 `.aar`/`.jar` 字节码 `@JavascriptInterface` 暴露。
+- **`BR2xx` — Intent 重定向与 DeepLink / 组件劫持**：
+  - `BR201`（`high`）：检测 `Intent.parseUri(..., URI_INTENT_SCHEME)` 或传入 `getParcelableExtra` 未清空 `component`/`selector` 且未校对 `resolveActivity` 白名单即传递给 `startActivity`/`startService`/`sendBroadcast`。
+  - `BR202`（`high`）：检测 `AndroidManifest.xml` 中缺少 `android:autoVerify="true"` 的 HTTP/HTTPS `<data android:scheme=...>`，以及未配置 `android:permission` 的导出 `<activity>`/`<receiver>`/`<service>`。
+- **`BR3xx` — `uni-app` H5↔UTS 敏感数据、路径穿越与配置合规**：
+  - `BR301`（`high`）：检测缺少隐私同意/权限校验的 IMEI/OAID/MAC/ANDROID_ID/通讯录/剪贴板读取、易受 `../` 穿越影响的文件路径参数，以及无白名单校验的动态反射（`Class.forName`/`loadClass`/`getDeclaredMethod`）。
+  - `BR302`（`high`/`medium`）：检测 `utssdk/app-android/config.json` / `AndroidManifest.xml` 中缺少说明的超宽权限（`MANAGE_EXTERNAL_STORAGE`、`READ_PHONE_STATE`、`REQUEST_INSTALL_PACKAGES` 等）或 `usesCleartextTraffic="true"`。
+- **仅创建报告与自动脱敏**：支持 `--format text|json|markdown|html`，并在仅创建 `--out <new-dir>` 下输出 `report.json`、`report.md`、无脚本严格 CSP 的 `report.html`（`script-src 'none'`，内联纯 SVG 桥接攻击面卡片）及独立的 `bridge-audit.svg`。
 
 ## `uni-app x` 双端 UTS 一致性门禁（`uts-parity`）
 

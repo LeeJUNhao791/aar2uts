@@ -1,0 +1,10 @@
+{
+  "id": "demo-leaky-uts-bridge",
+  "displayName": "Leaky UTS Bridge (Synthetic Demo Fixture)",
+  "version": "1.0.0",
+  "description": "Synthetic offline Android/UTS hybrid fixture triggering BR101-BR302 for aar2uts bridge-audit.",
+  "uni_modules": {
+    "dependencies": [],
+    "encrypt": []
+  }
+}

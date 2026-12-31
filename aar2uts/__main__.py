@@ -9,6 +9,12 @@ from typing import NoReturn, Sequence
 
 from . import __version__
 from .audit16k import audit_plugin_16k, render_audit_markdown
+from .bridge_audit import (
+    render_bridge_audit_html,
+    render_bridge_audit_markdown,
+    render_bridge_audit_text,
+    run_bridge_audit_to_dir,
+)
 from .errors import Aar2UtsError, E_ARGUMENT
 from .generator import generate_uts_plugin
 from .harmony_audit import redact_error_dict, render_harmony_text, run_harmony_audit_to_dir
@@ -172,13 +178,33 @@ def _build_parser() -> _JsonArgumentParser:
         action="store_true",
         help="Require app-harmony/ implementation presence and fail with exit 1 if missing.",
     )
+
+    bridge_p = subparsers.add_parser(
+        "bridge-audit",
+        help="Audit Android WebView JavascriptInterface, DeepLink/Intent redirection, and uni-app H5<->UTS bridges.",
+    )
+    bridge_p.add_argument(
+        "target_dir",
+        help="Path to the Android/UTS project or plugin directory (inspected strictly read-only).",
+    )
+    bridge_p.add_argument(
+        "--format",
+        choices=("text", "json", "markdown", "html"),
+        default="text",
+        help="Stdout report format: text (default), json, markdown, or html.",
+    )
+    bridge_p.add_argument(
+        "--out",
+        default=None,
+        help="Optional new output directory for report.json, report.md, report.html, and bridge-audit.svg.",
+    )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     raw_argv = list(argv) if argv is not None else sys.argv[1:]
-    redact_errors = bool(raw_argv and raw_argv[0] in ("harmony-audit", "uts-parity"))
+    redact_errors = bool(raw_argv and raw_argv[0] in ("harmony-audit", "uts-parity", "bridge-audit"))
     try:
         args = parser.parse_args(list(argv) if argv is not None else None)
         if args.command == "inspect":
@@ -243,6 +269,20 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(render_uts_parity_html(report), end="")
             else:
                 print(render_uts_parity_text(report))
+            return int(report["exit_code"])
+        if args.command == "bridge-audit":
+            report = run_bridge_audit_to_dir(
+                args.target_dir,
+                output_dir=args.out,
+            )
+            if args.format == "json":
+                print(json.dumps(report, indent=2, ensure_ascii=False))
+            elif args.format == "markdown":
+                print(render_bridge_audit_markdown(report), end="")
+            elif args.format == "html":
+                print(render_bridge_audit_html(report), end="")
+            else:
+                print(render_bridge_audit_text(report))
             return int(report["exit_code"])
         raise Aar2UtsError(E_ARGUMENT, f"Unknown command: {args.command}")
     except Aar2UtsError as err:

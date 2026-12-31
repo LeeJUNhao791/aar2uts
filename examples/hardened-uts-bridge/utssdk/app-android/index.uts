@@ -1,0 +1,31 @@
+import { BridgeInfo } from '../interface.uts'
+
+const ALLOWED_CLASSES: Array<string> = ["com.example.invalid.hardenedbridge.SafeHandler"]
+
+export function readDeviceSnapshot(): BridgeInfo {
+  if (!hasPrivacyConsent()) {
+    return { deviceTag: "anonymous", payload: "consent-required" }
+  }
+  const aid = Settings.Secure.ANDROID_ID
+  return {
+    deviceTag: aid,
+    payload: "synthetic-placeholder"
+  }
+}
+
+export function readSandboxFile(userPath: string): string {
+  const root = "/data/user/0/com.example.invalid.hardenedbridge/files/sandbox/"
+  const f = new File(root + userPath)
+  const resolved = f.canonicalPath
+  if (!resolved.startsWith(root) || userPath.contains("..")) {
+    throw new Error("Path traversal blocked")
+  }
+  return f.readText()
+}
+
+export function invokePluginClass(className: string): string {
+  if (!ALLOWED_CLASSES.includes(className)) {
+    throw new Error("Class not in allowlist")
+  }
+  return className
+}

@@ -598,6 +598,244 @@ def parse_class_api_surface(data: bytes) -> dict[str, Any]:
     }
 
 
+def _skip_annotation_element_value(reader: _ByteReader, depth: int = 0) -> None:
+    if depth > 32:
+        raise ClassParseError("Annotation nesting depth exceeded.")
+    tag = chr(reader.read_u1())
+    if tag in ("B", "C", "D", "F", "I", "J", "S", "Z", "s", "c"):
+        reader.read_u2()
+    elif tag == "e":
+        reader.read_u2()
+        reader.read_u2()
+    elif tag == "@":
+        reader.read_u2()
+        num_pairs = reader.read_u2()
+        for _ in range(num_pairs):
+            reader.read_u2()
+            _skip_annotation_element_value(reader, depth + 1)
+    elif tag == "[":
+        num_vals = reader.read_u2()
+        for _ in range(num_vals):
+            _skip_annotation_element_value(reader, depth + 1)
+    else:
+        raise ClassParseError(f"Unknown annotation element_value tag: {tag!r}")
+
+
+def _parse_runtime_annotations(attr_data: bytes, cp: list[Any]) -> list[str]:
+    """Decode JVMS RuntimeVisibleAnnotations / RuntimeInvisibleAnnotations descriptors."""
+    reader = _ByteReader(attr_data)
+    num_annotations = reader.read_u2()
+    descriptors: list[str] = []
+    for _ in range(num_annotations):
+        type_idx = reader.read_u2()
+        desc = _resolve_utf8(cp, type_idx)
+        if desc:
+            descriptors.append(desc)
+        num_pairs = reader.read_u2()
+        for _ in range(num_pairs):
+            reader.read_u2()
+            _skip_annotation_element_value(reader, 1)
+    return descriptors
+
+
+def _scan_code_bool_int_invocations(
+    code_bytes: bytes,
+    cp_method_refs: dict[int, tuple[str, str, str]],
+) -> list[tuple[str, str, str, int | None]]:
+    """Return (owner, name, desc, pushed_const_int_or_None) for invokevirtual calls in a Code attribute."""
+    if len(code_bytes) < 8:
+        return []
+    code_len = struct.unpack_from(">I", code_bytes, 4)[0]
+    start = 8
+    end = min(len(code_bytes), start + code_len)
+    bytecode = code_bytes[start:end]
+    hits: list[tuple[str, str, str, int | None]] = []
+    pos = 0
+    prev_const: int | None = None
+    while pos < len(bytecode):
+        op = bytecode[pos]
+        if op == 0x03:  # iconst_0
+            prev_const = 0
+            pos += 1
+        elif op == 0x04:  # iconst_1
+            prev_const = 1
+            pos += 1
+        elif op in (0x05, 0x06, 0x07, 0x08):  # iconst_2..iconst_5
+            prev_const = op - 3
+            pos += 1
+        elif op == 0x10 and pos + 2 <= len(bytecode):  # bipush
+            val = bytecode[pos + 1]
+            prev_const = val - 256 if val >= 128 else val
+            pos += 2
+        elif op == 0x11 and pos + 3 <= len(bytecode):  # sipush
+            prev_const = struct.unpack_from(">h", bytecode, pos + 1)[0]
+            pos += 3
+        elif op in (0xB6, 0xB7, 0xB8, 0xB9) and pos + 3 <= len(bytecode):
+            idx = struct.unpack_from(">H", bytecode, pos + 1)[0]
+            ref = cp_method_refs.get(idx)
+            if ref is not None:
+                hits.append((ref[0], ref[1], ref[2], prev_const))
+            prev_const = None
+            pos += 5 if op == 0xB9 else 3
+        else:
+            prev_const = None
+            pos += 1
+    return hits
+
+
+def inspect_class_bridge_surface(data: bytes) -> dict[str, Any]:
+    """Inspect JVM .class bytecode for WebView/@JavascriptInterface/Intent/reflection bridge risks."""
+    reader = _ByteReader(data)
+    magic = reader.read_u4()
+    if magic != CLASS_MAGIC:
+        raise ClassParseError(f"Invalid .class magic: 0x{magic:08x} (expected 0xCAFEBABE).")
+    _minor = reader.read_u2()
+    _major = reader.read_u2()
+    cp_count = reader.read_u2()
+    if cp_count < 1:
+        raise ClassParseError(f"Invalid constant_pool_count: {cp_count}")
+
+    cp: list[Any] = [None] * cp_count
+    idx = 1
+    while idx < cp_count:
+        tag = reader.read_u1()
+        if tag == _TAG_UTF8:
+            length = reader.read_u2()
+            cp[idx] = (_TAG_UTF8, _decode_mutf8(reader.read_bytes(length)))
+            idx += 1
+        elif tag == _TAG_CLASS:
+            cp[idx] = (_TAG_CLASS, reader.read_u2())
+            idx += 1
+        elif tag == _TAG_NAME_AND_TYPE:
+            cp[idx] = (_TAG_NAME_AND_TYPE, reader.read_u2(), reader.read_u2())
+            idx += 1
+        elif tag in (_TAG_METHODREF, _TAG_INTERFACE_METHODREF, _TAG_FIELDREF):
+            class_idx = reader.read_u2()
+            nat_idx = reader.read_u2()
+            cp[idx] = (tag, class_idx, nat_idx)
+            idx += 1
+        elif tag in _FIXED_CP_SIZES:
+            reader.read_bytes(_FIXED_CP_SIZES[tag])
+            cp[idx] = (tag,)
+            idx += 2 if tag in (_TAG_LONG, _TAG_DOUBLE) else 1
+        else:
+            raise ClassParseError(f"Unknown constant pool tag {tag} at index {idx}.")
+
+    cp_class_refs: set[str] = set()
+    cp_method_refs: dict[int, tuple[str, str, str]] = {}
+    cp_field_refs: set[tuple[str, str, str]] = set()
+    for cp_i in range(1, cp_count):
+        entry = cp[cp_i]
+        if not isinstance(entry, tuple):
+            continue
+        if entry[0] == _TAG_CLASS:
+            cname = _resolve_utf8(cp, entry[1])
+            if cname:
+                cp_class_refs.add(cname)
+        elif entry[0] in (_TAG_METHODREF, _TAG_INTERFACE_METHODREF, _TAG_FIELDREF):
+            owner_entry = cp[entry[1]] if 0 < entry[1] < cp_count else None
+            nat_entry = cp[entry[2]] if 0 < entry[2] < cp_count else None
+            if (
+                isinstance(owner_entry, tuple)
+                and owner_entry[0] == _TAG_CLASS
+                and isinstance(nat_entry, tuple)
+                and nat_entry[0] == _TAG_NAME_AND_TYPE
+            ):
+                owner = _resolve_utf8(cp, owner_entry[1]) or ""
+                member_name = _resolve_utf8(cp, nat_entry[1]) or ""
+                member_desc = _resolve_utf8(cp, nat_entry[2]) or ""
+                if entry[0] == _TAG_FIELDREF:
+                    cp_field_refs.add((owner, member_name, member_desc))
+                else:
+                    cp_method_refs[cp_i] = (owner, member_name, member_desc)
+
+    _access_flags = reader.read_u2()
+    this_class_idx = reader.read_u2()
+    _super_class_idx = reader.read_u2()
+    java_name = _resolve_class_name(cp, this_class_idx) or "Unknown"
+
+    interfaces_count = reader.read_u2()
+    for _ in range(interfaces_count):
+        reader.read_u2()
+
+    fields_count = reader.read_u2()
+    for _ in range(fields_count):
+        reader.read_u2()
+        reader.read_u2()
+        reader.read_u2()
+        attr_count = reader.read_u2()
+        for _ in range(attr_count):
+            reader.read_u2()
+            attr_len = reader.read_u4()
+            reader.read_bytes(attr_len)
+
+    methods_count = reader.read_u2()
+    js_interface_methods: list[dict[str, Any]] = []
+    insecure_invocations: list[dict[str, Any]] = []
+    for _ in range(methods_count):
+        m_flags = reader.read_u2()
+        m_name = _resolve_utf8(cp, reader.read_u2()) or ""
+        m_desc = _resolve_utf8(cp, reader.read_u2()) or ""
+        attr_count = reader.read_u2()
+        annotations: list[str] = []
+        code_bytes: bytes | None = None
+        for _ in range(attr_count):
+            attr_name = _resolve_utf8(cp, reader.read_u2())
+            attr_len = reader.read_u4()
+            attr_bytes = reader.read_bytes(attr_len)
+            if attr_name in ("RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations"):
+                try:
+                    annotations.extend(_parse_runtime_annotations(attr_bytes, cp))
+                except ClassParseError:
+                    pass
+            elif attr_name == "Code":
+                code_bytes = attr_bytes
+
+        if "Landroid/webkit/JavascriptInterface;" in annotations:
+            js_interface_methods.append({
+                "name": m_name,
+                "descriptor": m_desc,
+                "is_public": bool(m_flags & ACC_PUBLIC),
+                "is_static": bool(m_flags & ACC_STATIC),
+                "annotations": sorted(set(annotations)),
+            })
+
+        if code_bytes is not None:
+            for owner, ref_name, ref_desc, const_arg in _scan_code_bool_int_invocations(code_bytes, cp_method_refs):
+                if owner == "android/webkit/WebSettings" and ref_name in (
+                    "setAllowFileAccessFromFileURLs",
+                    "setAllowUniversalAccessFromFileURLs",
+                ):
+                    if const_arg == 1:
+                        insecure_invocations.append({
+                            "method": m_name,
+                            "target": f"{owner}.{ref_name}{ref_desc}",
+                            "kind": "webview_file_access",
+                        })
+                elif owner == "android/webkit/WebSettings" and ref_name == "setMixedContentMode":
+                    if const_arg == 0:
+                        insecure_invocations.append({
+                            "method": m_name,
+                            "target": f"{owner}.{ref_name}{ref_desc}",
+                            "kind": "webview_mixed_content",
+                        })
+                elif owner == "android/webkit/SslErrorHandler" and ref_name == "proceed":
+                    insecure_invocations.append({
+                        "method": m_name,
+                        "target": f"{owner}.{ref_name}{ref_desc}",
+                        "kind": "ssl_error_proceed",
+                    })
+
+    return {
+        "java_name": java_name,
+        "javascript_interface_methods": js_interface_methods,
+        "insecure_invocations": insecure_invocations,
+        "class_refs": sorted(cp_class_refs),
+        "method_refs": sorted({f"{o}.{n}{d}" for o, n, d in cp_method_refs.values()}),
+        "field_refs": sorted({f"{o}.{n}{d}" for o, n, d in cp_field_refs}),
+    }
+
+
 def javap_available() -> bool:
     """Return True if JDK `javap` is found on PATH."""
     return shutil.which("javap") is not None

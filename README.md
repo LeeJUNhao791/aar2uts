@@ -6,11 +6,15 @@
 [![Release](https://img.shields.io/github/v/release/LeeJUNhao791/aar2uts)](https://github.com/LeeJUNhao791/aar2uts/releases/latest)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`), audit HarmonyOS NEXT NAPI & ArkTS migration (`aar2uts harmony-audit`), and gate **dual-platform `uni-app x` UTS parity across Android ↔ HarmonyOS NEXT (`aar2uts uts-parity`)** — using only Python 3.11+ standard library modules.
+Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`), audit HarmonyOS NEXT NAPI & ArkTS migration (`aar2uts harmony-audit`), gate **dual-platform `uni-app x` UTS parity across Android ↔ HarmonyOS NEXT (`aar2uts uts-parity`)**, and run the **Android WebView / DeepLink / H5↔UTS bridge security gate (`aar2uts bridge-audit`)** — using only Python 3.11+ standard library modules.
 
-Current stable release: **v0.5.0**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the version.
+Current stable release: **v0.6.0**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the version.
 
-### Dual-Platform `uni-app x` UTS Parity Gate (`v0.5.0`)
+### Android WebView, DeepLink & H5↔UTS Bridge Security Gate (`v0.6.0`)
+
+> **Offline static bridge security gate only**: `bridge-audit` runs 100% offline with Python 3.11+ stdlib only, inspects `<project-or-plugin-dir>` strictly read-only with symlink refusal, auto-redacts host user paths (`<USER_HOME>`) and secrets (`<REDACTED_SECRET>`), and emits create-only `report.json`, `report.md`, zero-script CSP `report.html` (with inline pure-SVG Bridge Attack Surface card), and standalone `bridge-audit.svg`. Static checks do not replace dynamic penetration testing or physical Android device validation. Reproduce the synthetic demo (`examples/leaky-uts-bridge` & `examples/hardened-uts-bridge`) with `python -B examples/run_bridge_audit_demo.py` (pass `--write-assets` to generate `docs/assets/bridge-audit-demo.{gif,svg}` and `docs/assets/bridge-audit-transcript.txt`).
+
+### Dual-Platform `uni-app x` UTS Parity Gate (`uts-parity`)
 
 ![aar2uts uts-parity 15-second offline terminal demo showing UP101-UP302 drift findings, clean PASS exit 0, and create-only refusal exit 2](docs/assets/uts-parity-demo.gif)
 
@@ -61,13 +65,31 @@ python -m aar2uts harmony-audit path/to/vendor-sdk.aar \
 python -m aar2uts uts-parity examples/uts-dual-drift --require-harmony --out path/to/parity-out --format text
 python -m aar2uts uts-parity examples/uts-dual-clean --require-harmony --json
 
-# 7. Run the self-contained offline demos & full unit test suite
+# 7. Audit Android WebView, DeepLink & H5<->UTS bridges (BR101-BR302, exit 0/1/2)
+python -m aar2uts bridge-audit examples/leaky-uts-bridge --out path/to/bridge-out --format text
+python -m aar2uts bridge-audit examples/hardened-uts-bridge --format json
+
+# 8. Run the self-contained offline demos & full unit test suite
+python -B examples/run_bridge_audit_demo.py
 python -B examples/run_uts_parity_demo.py
 python -B examples/run_harmony_demo.py
 python -B -m unittest discover -s tests -v
 ```
 
 The pure-Python `.class` parser runs first. If it cannot parse a class, `inspect` / `generate` automatically tries JDK `javap` when available on `PATH`; otherwise it records a skipped-class warning. Optional `--javap` additionally requests javap inspection of successfully parsed classes. Review warnings and `parser_engine` fields; inspection coverage can differ between environments.
+
+## Android WebView, DeepLink & H5↔UTS Bridge Security Gate (`bridge-audit`)
+
+- **`BR1xx` — WebView & `@JavascriptInterface` Bridge Hardening**:
+  - `BR101` (`high`): Flags `setAllowFileAccessFromFileURLs(true)`, `setAllowUniversalAccessFromFileURLs(true)`, `MIXED_CONTENT_ALWAYS_ALLOW`, and `onReceivedSslError` calling `handler.proceed()` in Kotlin/Java/UTS source and bundled `.aar`/`.jar` bytecode (`iconst_1`/`iconst_0` checks).
+  - `BR102` (`high`): Flags `@JavascriptInterface` methods touching `Runtime.exec`, `ProcessBuilder`, `File`, `FileInputStream`, `ContentResolver`, `ClipboardManager`, or `SharedPreferences` without an origin/allowlist check, plus `@JavascriptInterface` annotations inside bundled `.aar`/`.jar` bytecode via `aar2uts/classfile.py`.
+- **`BR2xx` — Intent Redirection & DeepLink / Component Hijacking**:
+  - `BR201` (`high`): Flags `Intent.parseUri(..., URI_INTENT_SCHEME)` or incoming `getParcelableExtra` passed to `startActivity`/`startService`/`sendBroadcast` without clearing `component`/`selector` or verifying `resolveActivity` against an allowlist.
+  - `BR202` (`high`): Flags `AndroidManifest.xml` HTTP/HTTPS `<data android:scheme=...>` missing `android:autoVerify="true"`, or exported `<activity>`/`<receiver>`/`<service>` missing `android:permission`.
+- **`BR3xx` — `uni-app` H5↔UTS Data Exposure, Path Traversal & Config Compliance**:
+  - `BR301` (`high`): Flags unguarded IMEI/OAID/MAC/ANDROID_ID/contacts/clipboard reads, unvalidated file path arguments vulnerable to `../` traversal, and dynamic reflection (`Class.forName`/`loadClass`/`getDeclaredMethod`) without an allowlist.
+  - `BR302` (`high`/`medium`): Flags unjustified over-broad permissions (`MANAGE_EXTERNAL_STORAGE`, `READ_PHONE_STATE`, `REQUEST_INSTALL_PACKAGES`, etc.) or `usesCleartextTraffic="true"` in `utssdk/app-android/config.json` / `AndroidManifest.xml`.
+- **Create-only reports & redaction**: `--format text|json|markdown|html`, plus create-only `--out <new-dir>` emitting `report.json`, `report.md`, zero-script CSP `report.html` (`script-src 'none'`, inline pure-SVG Bridge Attack Surface card), and standalone `bridge-audit.svg`.
 
 ## Dual-Platform `uni-app x` UTS Parity Gate (`uts-parity`)
 

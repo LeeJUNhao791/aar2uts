@@ -71,11 +71,11 @@ def _build_jni_aar(*, symbols: list[str] | None = None, align: int = 16384) -> b
 
 
 class HarmonyAuditTest(unittest.TestCase):
-    def test_version_is_0_5_0(self) -> None:
-        self.assertEqual(__version__, "0.5.0")
+    def test_version_is_0_6_0(self) -> None:
+        self.assertEqual(__version__, "0.6.0")
         proc = _run_cli("--version")
         self.assertEqual(proc.returncode, 0)
-        self.assertIn("0.5.0", proc.stdout)
+        self.assertIn("0.6.0", proc.stdout)
         self.assertNotIn("preview", proc.stdout)
 
     def test_pure_java_aar_is_honestly_clean_without_false_alarms(self) -> None:
