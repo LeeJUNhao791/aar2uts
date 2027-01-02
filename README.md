@@ -8,11 +8,15 @@
 
 Inspect Android `.aar` / `.jar` archives, scaffold uni-app UTS Android plugins, run a 4-dimensional SDK upgrade audit (`aar2uts upgrade`), audit HarmonyOS NEXT NAPI & ArkTS migration (`aar2uts harmony-audit`), gate **dual-platform `uni-app x` UTS parity across Android ↔ HarmonyOS NEXT (`aar2uts uts-parity`)**, and run the **Android WebView / DeepLink / H5↔UTS bridge security gate (`aar2uts bridge-audit`)** — using only Python 3.11+ standard library modules.
 
-Current stable release: **v0.6.0**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the version.
+Current stable release: **v0.6.1**. See [CHANGELOG.md](CHANGELOG.md); `python -m aar2uts --version` reports the version.
 
-### Android WebView, DeepLink & H5↔UTS Bridge Security Gate (`v0.6.0`)
+### Android WebView, DeepLink & H5↔UTS Bridge Security Gate (`bridge-audit`)
 
-> **Offline static bridge security gate only**: `bridge-audit` runs 100% offline with Python 3.11+ stdlib only, inspects `<project-or-plugin-dir>` strictly read-only with symlink refusal, auto-redacts host user paths (`<USER_HOME>`) and secrets (`<REDACTED_SECRET>`), and emits create-only `report.json`, `report.md`, zero-script CSP `report.html` (with inline pure-SVG Bridge Attack Surface card), and standalone `bridge-audit.svg`. Static checks do not replace dynamic penetration testing or physical Android device validation. Reproduce the synthetic demo (`examples/leaky-uts-bridge` & `examples/hardened-uts-bridge`) with `python -B examples/run_bridge_audit_demo.py` (pass `--write-assets` to generate `docs/assets/bridge-audit-demo.{gif,svg}` and `docs/assets/bridge-audit-transcript.txt`).
+![aar2uts bridge-audit 15-second offline terminal demo showing BR101-BR302 findings, hardened PASS exit 0, and create-only refusal exit 2](docs/assets/bridge-audit-demo.gif)
+
+![aar2uts bridge-audit pipeline: BR1xx WebView/SSL & @JavascriptInterface, BR2xx Intent/DeepLink, and BR3xx H5<->UTS data/config gate](docs/assets/bridge-audit-demo.svg)
+
+> **Offline static bridge security gate only**: `bridge-audit` runs 100% offline with Python 3.11+ stdlib only, inspects `<project-or-plugin-dir>` strictly read-only with symlink refusal, auto-redacts host user paths (`<USER_HOME>`) and secrets (`<REDACTED_SECRET>`), and emits create-only `report.json`, `report.md`, zero-script CSP `report.html` (with inline pure-SVG Bridge Attack Surface card), and standalone `bridge-audit.svg`. Static checks do not replace dynamic penetration testing or physical Android device validation. Demo output is captured verbatim from synthetic offline fixtures ([transcript](docs/assets/bridge-audit-transcript.txt), [demo script](examples/run_bridge_audit_demo.py)).
 
 ### Dual-Platform `uni-app x` UTS Parity Gate (`uts-parity`)
 

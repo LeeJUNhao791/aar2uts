@@ -83,11 +83,11 @@ def _dir_snapshot(root: Path) -> dict[str, str]:
 
 
 class UtsParityTest(unittest.TestCase):
-    def test_version_is_0_6_0(self) -> None:
-        self.assertEqual(__version__, "0.6.0")
+    def test_version_is_0_6_1(self) -> None:
+        self.assertEqual(__version__, "0.6.1")
         proc = _run_cli("--version")
         self.assertEqual(proc.returncode, 0)
-        self.assertIn("0.6.0", proc.stdout)
+        self.assertIn("0.6.1", proc.stdout)
         self.assertNotIn("preview", proc.stdout)
 
     def test_bundled_synthetic_drift_and_clean_fixtures_and_readonly_guarantee(self) -> None:

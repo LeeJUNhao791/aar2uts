@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-contained offline demo for `aar2uts bridge-audit` (v0.6.0).
+"""Self-contained offline demo for `aar2uts bridge-audit` (v0.6.1).
 
 Executes the real `python -B -m aar2uts bridge-audit` CLI against the bundled
 purely synthetic Android/UTS hybrid fixtures across:
@@ -253,7 +253,7 @@ def _render_demo_svg(counts: dict[str, int]) -> str:
     return (
         "<svg xmlns='http://www.w3.org/2000/svg' width='980' height='510' viewBox='0 0 980 510' role='img' "
         "aria-labelledby='title desc'>"
-        "<title id='title'>aar2uts v0.6.0: bridge-audit Static Security &amp; Compliance Gate</title>"
+        f"<title id='title'>aar2uts v{__version__}: bridge-audit Static Security &amp; Compliance Gate</title>"
         "<desc id='desc'>Offline Python 3.11+ standard-library static audit for Android WebView JavascriptInterface, "
         "Intent/DeepLink redirection, and uni-app H5 to UTS native bridges across BR101-BR302.</desc>"
         "<defs>"

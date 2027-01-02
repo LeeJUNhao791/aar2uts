@@ -2,6 +2,12 @@
 
 Dates are recorded in UTC.
 
+## [v0.6.1](https://github.com/LeeJUNhao791/aar2uts/releases/tag/v0.6.1) - 2027-01-02
+
+- Generate and commit self-contained offline visual demo assets for `aar2uts bridge-audit` (`docs/assets/bridge-audit-demo.gif`, `docs/assets/bridge-audit-demo.svg`, and `docs/assets/bridge-audit-transcript.txt`) via `python -B examples/run_bridge_audit_demo.py --write-assets`.
+- Embed the `bridge-audit` animated terminal GIF, pipeline SVG diagram, and verbatim transcript link in both `README.md` and `README.zh-CN.md` with strict bilingual line-count parity.
+- Bump version to `0.6.1` across package metadata, demo SVG title, and version regression tests.
+
 ## [v0.6.0](https://github.com/LeeJUNhao791/aar2uts/releases/tag/v0.6.0) - 2026-12-31
 
 - Add `aar2uts bridge-audit <project-or-plugin-dir> [--format text|json|markdown|html] [--out <new-dir>]` (`aar2uts/bridge_audit.py`) — a 100% offline, Python 3.11+ standard-library **static security & compliance gate** for Android WebView `JavascriptInterface`, DeepLink / `intent://` redirection, and `uni-app` H5↔UTS native bridges with strict 3-state exits (`0` pass, `1` blocked findings, `2` error / invalid input / symlink refusal / existing `--out`):

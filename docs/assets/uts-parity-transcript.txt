@@ -1,9 +1,9 @@
-# aar2uts v0.6.0 — Offline Dual-Platform UTS Parity Gate Demo Transcript
+# aar2uts v0.6.1 — Offline Dual-Platform UTS Parity Gate Demo Transcript
 # Generated verbatim from purely synthetic offline fixtures (examples/uts-dual-drift & examples/uts-dual-clean).
 
 $ python -m aar2uts uts-parity examples/uts-dual-drift \
     --require-harmony --out parity-report-out --format text
-aar2uts 0.6.0 | uni-app x Dual-Platform UTS Parity Gate (Android <-> HarmonyOS NEXT)
+aar2uts 0.6.1 | uni-app x Dual-Platform UTS Parity Gate (Android <-> HarmonyOS NEXT)
 Verdict:     FAIL (status=fail, exit_code=1, require_harmony=true)
 Plugin:      uts-dual-drift (layout=plugin_root, interface.uts=True, app-android=True, app-harmony=True)
 Contracts:   interface_fns=3, android_fns=3, harmony_fns=2, drifts=3
@@ -36,7 +36,7 @@ Boundary: Offline static parity gate only (Python 3.11+ stdlib); compile in HBui
 ==============================================================================
 
 $ python -m aar2uts uts-parity examples/uts-dual-clean --require-harmony
-aar2uts 0.6.0 | uni-app x Dual-Platform UTS Parity Gate (Android <-> HarmonyOS NEXT)
+aar2uts 0.6.1 | uni-app x Dual-Platform UTS Parity Gate (Android <-> HarmonyOS NEXT)
 Verdict:     PASS (status=pass, exit_code=0, require_harmony=true)
 Plugin:      uts-dual-clean (layout=plugin_root, interface.uts=True, app-android=True, app-harmony=True)
 Contracts:   interface_fns=3, android_fns=3, harmony_fns=3, drifts=0

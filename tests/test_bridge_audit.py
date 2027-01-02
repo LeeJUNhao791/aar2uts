@@ -45,11 +45,11 @@ def _dir_snapshot(root: Path) -> dict[str, str]:
 
 
 class BridgeAuditTest(unittest.TestCase):
-    def test_version_is_0_6_0(self) -> None:
-        self.assertEqual(__version__, "0.6.0")
+    def test_version_is_0_6_1(self) -> None:
+        self.assertEqual(__version__, "0.6.1")
         proc = _run_cli("--version")
         self.assertEqual(proc.returncode, 0)
-        self.assertIn("0.6.0", proc.stdout)
+        self.assertIn("0.6.1", proc.stdout)
         self.assertNotIn("preview", proc.stdout)
 
     def test_bundled_fixtures_leaky_and_hardened_and_readonly(self) -> None:
@@ -75,7 +75,7 @@ class BridgeAuditTest(unittest.TestCase):
             self.assertEqual(proc_leaky.stderr, "")
             rep_leaky = json.loads(proc_leaky.stdout)
             self.assertEqual(rep_leaky["tool"], "aar2uts")
-            self.assertEqual(rep_leaky["tool_version"], "0.6.0")
+            self.assertEqual(rep_leaky["tool_version"], "0.6.1")
             self.assertEqual(rep_leaky["command"], "bridge-audit")
             self.assertEqual(rep_leaky["status"], "fail")
             self.assertEqual(rep_leaky["exit_code"], 1)

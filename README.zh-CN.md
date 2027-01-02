@@ -8,11 +8,15 @@
 
 仅使用 Python 3.11+ 标准库静态分析 Android `.aar` / `.jar` 归档、生成 uni-app UTS Android 插件脚手架、执行四维 SDK 升级兼容性审计（`aar2uts upgrade`）、审计 HarmonyOS NEXT NAPI 与 ArkTS 迁移（`aar2uts harmony-audit`）、运行 **`uni-app x` 双端 UTS 一致性门禁（Android ↔ HarmonyOS NEXT，`aar2uts uts-parity`）**，以及执行 **Android WebView / DeepLink / H5↔UTS 桥接安全门禁（`aar2uts bridge-audit`）**。
 
-当前稳定发布版本为 **v0.6.0**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前版本。
+当前稳定发布版本为 **v0.6.1**。变更见 [CHANGELOG.md](CHANGELOG.md)；`python -m aar2uts --version` 返回当前版本。
 
-### Android WebView、DeepLink 与 H5↔UTS 桥接安全门禁（`v0.6.0`）
+### Android WebView、DeepLink 与 H5↔UTS 桥接安全门禁（`bridge-audit`）
 
-> **仅做离线静态桥接安全门禁**：`bridge-audit` 100% 离线运行于 Python 3.11+ 标准库，对 `<project-or-plugin-dir>` 严格只读并拒绝符号链接，自动脱敏本机路径（`<USER_HOME>`）与密钥前缀（`<REDACTED_SECRET>`），并以仅创建模式输出 `report.json`、`report.md`、无脚本严格 CSP 的 `report.html`（含内联纯 SVG 桥接攻击面卡片）及独立的 `bridge-audit.svg`。静态检查不能替代动态渗透测试与 Android 真机验证。可运行 `python -B examples/run_bridge_audit_demo.py` 复现合成演示（`examples/leaky-uts-bridge` 与 `examples/hardened-uts-bridge`；加 `--write-assets` 可生成 `docs/assets/bridge-audit-demo.{gif,svg}` 与 `docs/assets/bridge-audit-transcript.txt`）。
+![aar2uts bridge-audit 15 秒离线终端演示：展示 BR101-BR302 检出、hardened 通过退出 0 与防覆盖退出 2](docs/assets/bridge-audit-demo.gif)
+
+![aar2uts bridge-audit 流程：BR1xx WebView/SSL 与 @JavascriptInterface、BR2xx Intent/DeepLink 与 BR3xx H5<->UTS 数据及配置门禁](docs/assets/bridge-audit-demo.svg)
+
+> **仅做离线静态桥接安全门禁**：`bridge-audit` 100% 离线运行于 Python 3.11+ 标准库，对 `<project-or-plugin-dir>` 严格只读并拒绝符号链接，自动脱敏本机路径（`<USER_HOME>`）与密钥前缀（`<REDACTED_SECRET>`），并以仅创建模式输出 `report.json`、`report.md`、无脚本严格 CSP 的 `report.html`（含内联纯 SVG 桥接攻击面卡片）及独立的 `bridge-audit.svg`。静态检查不能替代动态渗透测试与 Android 真机验证。演示输出完全由离线合成夹具实测采集（[原始脱敏记录](docs/assets/bridge-audit-transcript.txt)、[演示脚本](examples/run_bridge_audit_demo.py)）。
 
 ### `uni-app x` 双端 UTS 一致性门禁（`uts-parity`）
 

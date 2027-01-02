@@ -1,0 +1,70 @@
+# aar2uts v0.6.1 — Offline Bridge Security Gate Demo Transcript
+# Generated verbatim from synthetic offline fixtures (examples/leaky-uts-bridge & examples/hardened-uts-bridge).
+
+$ python -m aar2uts bridge-audit examples/leaky-uts-bridge --out bridge-report-out
+aar2uts 0.6.1 | Android WebView, DeepLink & H5<->UTS Bridge Security Gate
+Verdict:     FAIL (status=fail, exit_code=1)
+Target:      leaky-uts-bridge (sources=3, manifests=1, configs=1, archives=1, classes=1)
+Summary:     total=23, blocking=23 (BR101=5, BR102=2, BR201=1, BR202=3, BR301=4, BR302=8)
+
+Findings:
+  [BR101][HIGH] utssdk/app-android/WebBridgeActivity.kt:15 (setAllowFileAccessFromFileURLs(true)): WebView enables `allowFileAccessFromFileURLs=true`, allowing file:// pages to read arbitrary local app files.
+  [BR101][HIGH] utssdk/app-android/WebBridgeActivity.kt:16 (setAllowUniversalAccessFromFileURLs(true)): WebView enables `allowUniversalAccessFromFileURLs=true`, permitting file:// scripts to read cross-origin HTTP/HTTPS responses.
+  [BR101][HIGH] utssdk/app-android/WebBridgeActivity.kt:17 (MIXED_CONTENT_ALWAYS_ALLOW): WebView sets `MIXED_CONTENT_ALWAYS_ALLOW`, allowing HTTPS pages to load insecure HTTP subresources susceptible to MitM injection.
+  [BR101][HIGH] utssdk/app-android/WebBridgeActivity.kt:24 (onReceivedSslError.proceed()): `onReceivedSslError` invokes `handler.proceed()`, disabling TLS certificate validation and enabling MitM attacks.
+  [BR101][HIGH] utssdk/app-android/libs/leaky-webview.aar!/classes.jar!/com/example/invalid/leakyvendor/VendorJsBridge.class (com.example.invalid.leakyvendor.VendorJsBridge.execBridge): Bundled bytecode `com.example.invalid.leakyvendor.VendorJsBridge.execBridge` invokes insecure WebView/TLS API `android/webkit/WebSettings.setAllowFileAccessFromFileURLs(Z)V`.
+  [BR102][HIGH] utssdk/app-android/WebBridgeActivity.kt:41 (@JavascriptInterface runDiagnostic): Exposed `@JavascriptInterface` method `runDiagnostic` reaches sensitive native API(s) (Runtime.exec, FileInputStream) without an origin/allowlist verification guard.
+  [BR102][HIGH] utssdk/app-android/libs/leaky-webview.aar!/classes.jar!/com/example/invalid/leakyvendor/VendorJsBridge.class (com.example.invalid.leakyvendor.VendorJsBridge.execBridge(Ljava/lang/String;)Ljava/lang/String;): Bundled archive exposes `@JavascriptInterface` method `com.example.invalid.leakyvendor.VendorJsBridge.execBridge` to WebView JavaScript. Class references sensitive API(s): File.
+  [BR201][HIGH] utssdk/app-android/WebBridgeActivity.kt:31 (Intent.parseUri): Potential Intent Redirection: untrusted intent from `Intent.parseUri` reaches a component launch/broadcast sink without clearing `component`/`selector` or verifying `resolveActivity` against an allowlist.
+  [BR202][HIGH] utssdk/app-android/AndroidManifest.xml (activity:com.example.invalid.leakybridge.WebBridgeActivity): Exported <activity> `com.example.invalid.leakybridge.WebBridgeActivity` has `android:exported="true"` without an `android:permission` guard, exposing it to arbitrary third-party intents.
+  [BR202][HIGH] utssdk/app-android/AndroidManifest.xml (com.example.invalid.leakybridge.WebBridgeActivity (https)): <activity> `com.example.invalid.leakybridge.WebBridgeActivity` handles HTTP/HTTPS deep links without `android:autoVerify="true"`, enabling app link hijacking by malicious apps.
+  [BR202][HIGH] utssdk/app-android/AndroidManifest.xml (receiver:com.example.invalid.leakybridge.BridgeCommandReceiver): Exported <receiver> `com.example.invalid.leakybridge.BridgeCommandReceiver` has `android:exported="true"` without an `android:permission` guard, exposing it to arbitrary third-party intents.
+  [BR301][HIGH] utssdk/app-android/WebBridgeActivity.kt:42 (runDiagnostic (path_traversal)): Bridge function `runDiagnostic` passes JS/caller path arguments into file I/O without canonicalization or sandbox containment checks (vulnerable to `../` traversal).
+  [BR301][HIGH] utssdk/app-android/index.uts:3 (readDeviceSnapshot (IMEI, OAID, ANDROID_ID)): Bridge function `readDeviceSnapshot` accesses sensitive identifier/user data (IMEI, OAID, ANDROID_ID) without a privacy consent or runtime permission guard.
+  [BR301][HIGH] utssdk/app-android/index.uts:13 (readSandboxFile (path_traversal)): Bridge function `readSandboxFile` passes JS/caller path arguments into file I/O without canonicalization or sandbox containment checks (vulnerable to `../` traversal).
+  [BR301][HIGH] utssdk/app-android/index.uts:18 (invokePluginClass (reflection)): Bridge function `invokePluginClass` invokes dynamic reflection (`Class.forName` / `loadClass` / `getDeclaredMethod`) without an explicit class/method allowlist.
+  [BR302][HIGH] utssdk/app-android/AndroidManifest.xml (android.permission.MANAGE_EXTERNAL_STORAGE): Over-broad permission `android.permission.MANAGE_EXTERNAL_STORAGE` declared without documented justification. All-files storage access widens H5/native exfiltration blast radius; prefer scoped storage or document picker.
+  [BR302][HIGH] utssdk/app-android/AndroidManifest.xml (android.permission.REQUEST_INSTALL_PACKAGES): Over-broad permission `android.permission.REQUEST_INSTALL_PACKAGES` declared without documented justification. APK install permission allows arbitrary side-loading if a bridge or deep link is hijacked.
+  [BR302][HIGH] utssdk/app-android/AndroidManifest.xml (usesCleartextTraffic=true): `application` sets `android:usesCleartextTraffic="true"`, enabling plaintext HTTP traffic vulnerable to interception and script injection.
+  [BR302][HIGH] utssdk/app-android/config.json (android.permission.MANAGE_EXTERNAL_STORAGE): `config.json` declares over-broad permission `android.permission.MANAGE_EXTERNAL_STORAGE` without justification. All-files storage access widens H5/native exfiltration blast radius; prefer scoped storage or document picker.
+  [BR302][HIGH] utssdk/app-android/config.json (android.permission.REQUEST_INSTALL_PACKAGES): `config.json` declares over-broad permission `android.permission.REQUEST_INSTALL_PACKAGES` without justification. APK install permission allows arbitrary side-loading if a bridge or deep link is hijacked.
+  [BR302][HIGH] utssdk/app-android/config.json (usesCleartextTraffic=true): `config.json` enables `usesCleartextTraffic: true`, permitting plaintext HTTP traffic.
+  [BR302][MEDIUM] utssdk/app-android/AndroidManifest.xml (android.permission.READ_PHONE_STATE): Over-broad permission `android.permission.READ_PHONE_STATE` declared without documented justification. Grants access to sensitive telephony state/device identifiers; minimize or document strict runtime consent justification.
+  [BR302][MEDIUM] utssdk/app-android/config.json (android.permission.READ_PHONE_STATE): `config.json` declares over-broad permission `android.permission.READ_PHONE_STATE` without justification. Grants access to sensitive telephony state/device identifiers; minimize or document strict runtime consent justification.
+
+Reports Emitted (4 files):
+  - report.json
+  - report.md
+  - report.html
+  - bridge-audit.svg
+
+Boundary: Offline static bridge security audit only (Python 3.11+ stdlib); verify runtime WebView/Intent/UTS policies in HBuilderX and on physical Android devices.
+[exit_code=1]
+
+==============================================================================
+
+$ python -m aar2uts bridge-audit examples/hardened-uts-bridge
+aar2uts 0.6.1 | Android WebView, DeepLink & H5<->UTS Bridge Security Gate
+Verdict:     PASS (status=pass, exit_code=0)
+Target:      hardened-uts-bridge (sources=3, manifests=1, configs=1, archives=1, classes=1)
+Summary:     total=0, blocking=0 (BR101=0, BR102=0, BR201=0, BR202=0, BR301=0, BR302=0)
+
+Findings: none (0 BR1xx/BR2xx/BR3xx bridge security issues detected).
+
+Boundary: Offline static bridge security audit only (Python 3.11+ stdlib); verify runtime WebView/Intent/UTS policies in HBuilderX and on physical Android devices.
+[exit_code=0]
+
+==============================================================================
+
+$ python -m aar2uts bridge-audit examples/leaky-uts-bridge --out bridge-report-out
+{
+  "schema_version": 1,
+  "tool": "aar2uts",
+  "status": "error",
+  "error": {
+    "code": "E_OUTPUT_EXISTS",
+    "message": "Refusing to overwrite existing output path: <DEMO_TMP>/bridge-report-out",
+    "path": "<DEMO_TMP>/bridge-report-out"
+  }
+}
+[exit_code=2]
